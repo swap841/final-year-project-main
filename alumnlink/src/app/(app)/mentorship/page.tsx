@@ -116,7 +116,7 @@ export default async function MentorshipPage({ searchParams }: { searchParams: P
       <ul className="space-y-3" data-testid={`mentorship-${tab}-list`}>
         {rows.map((r) => {
           // Safely extract the person whether it's directly provided (sent) or nested (received)
-          const person = (r.person as any)?.users ?? r.person;
+          const person = r.person && 'users' in r.person ? r.person.users : r.person;
           
           return (
             <li key={r.id} className="rounded-xl border border-outline-variant bg-surface-container-lowest p-4" data-testid={`mentorship-request-${r.id}`}>
