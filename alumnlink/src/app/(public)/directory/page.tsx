@@ -1,0 +1,68 @@
+/**
+ * FILE: src/app/(public)/directory/page.tsx
+ * PURPOSE: Directory of verified students/alumni — limited public view (name, headline, college, batch); full profiles only when signed in.
+ * TYPE: page
+ * CALLED BY: GET /directory, nav
+ * CALLS: lib/supabase/server → rpc directory_search (SECURITY DEFINER, no contact fields), institutions (college filter), lib/permissions → getSession
+ * EXPORTS: default DirectoryPage, generateMetadata
+ * CONTROL FLOW: q/college/page → RPC (limit 20, offset) → cards; signed-in users get profile links
+ * SIZE: small
+ */
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { createClient } from '@/lib/supabase/server';
+import { getSession } from '@/lib/permissions';
+import { Avatar, EmptyState, PageHeader } from '@/components/ui/display';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input, Select } from '@/components/ui/input';
+import { PAGE_SIZE, ROLE_LABELS } from '@/lib/constants';
+import type { DirectoryEntry } from '@/types/database';
+
+export const dynamic = 'force-dynamic';
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: 'Alumni directory', description: 'Find verified students and alumni from Indian colleges.' };
+}
+
+export default async function DirectoryPage({ searchParams }: { searchParams: Promise<{ q?: string; college?: string; page?: string }> }) {
+  const sp = await searchParams;
+  const page = Math.max(1, Number(sp.page) || 1);
+  const supabase = await createClient();
+  const college = sp.college && /^[0-9a-f-]{36}$/.test(sp.college) ? sp.college : null;
+  const [session, { data: colleges }, { data }] = await Promise.all([
+    getSession(),
+    supabase.from('institutions').select('id, name').eq('type', 'COLLEGE').order('name').limit(500),
+    supabase.rpc('directory_search', { q: sp.q?.slice(0, 60) ?? null, college, lim: PAGE_SIZE + 1, off: (page - 1) * PAGE_SIZE }),
+  ]);
+  const all = (data ?? []) as DirectoryEntry[];
+  const rows = all.slice(0, PAGE_SIZE);
+  const qs = (p: number) => `/directory?${new URLSearchParams({ ...(sp.q ? { q: sp.q } : {}), ...(college ? { college } : {}), page: String(p) })}`;
+  return (
+    <div className="mx-auto max-w-content px-4 py-10 md:px-8">
+      <PageHeader title="Directory" description={session ? 'Verified members. Open a profile to connect.' : 'Sign in to see full profiles and connect.'} />
+      <form className="mb-6 flex flex-wrap gap-2">
+        <Input name="q" defaultValue={sp.q} placeholder="Name, headline or company" aria-label="Search directory" className="max-w-sm" data-testid="directory-search-input" />
+        <Select name="college" defaultValue={college ?? ''} aria-label="College" className="max-w-xs" data-testid="directory-college-select"><option value="">All colleges</option>{(colleges ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
+        <Button type="submit" variant="outline" data-testid="directory-search-btn">Search</Button>
+      </form>
+      {rows.length === 0 ? <EmptyState icon="groups" title="No members found" /> : (
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="directory-list">
+          {rows.map((m) => {
+            const body = (
+              <div className="flex gap-3">
+                <Avatar name={m.name} src={m.photo_url} size={48} />
+                <div className="min-w-0"><p className="truncate text-headline-sm">{m.name}</p><p className="truncate text-body-sm text-on-surface-variant">{m.headline ?? (m.company ? `Works at ${m.company}` : m.department ?? m.college_name)}</p>
+                  <div className="mt-2 flex flex-wrap gap-1"><Badge tone="verified">{ROLE_LABELS[m.role]}</Badge>{m.batch_year && <Badge tone="pill">Batch {m.batch_year}</Badge>}</div><p className="mt-1 truncate text-caption text-outline">{m.college_name}</p></div>
+              </div>
+            );
+            return <li key={`${m.id}-${m.college_id}`} className="rounded-xl border border-outline-variant bg-surface-container-lowest p-4" data-testid={`directory-card-${m.id}`}>{session ? <Link href={`/profile/${m.id}`}>{body}</Link> : body}</li>;
+          })}
+        </ul>
+      )}
+      <nav className="mt-6 flex justify-between" aria-label="Pagination">
+        {page > 1 ? <Link href={qs(page - 1)} className="text-label-md text-secondary" data-testid="directory-prev">← Previous</Link> : <span />}
+        {all.length > PAGE_SIZE && <Link href={qs(page + 1)} className="text-label-md text-secondary" data-testid="directory-next">Next →</Link>}
+      </nav>
+    </div>
+  );
+}

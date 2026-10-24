@@ -1,0 +1,37 @@
+{
+  "summary": "Tested AlumnLink anonymously against the preview build and the live Supabase, with no DB writes. All requested flows now pass: health, stats, security headers, rejection of anonymous/cross-origin invite creation, protected-route redirects, the Google OAuth redirect, empty states on jobs/events/directory, and no horizontal overflow at 390px. The only real bug: during testing the live DB's public_stats() returned an old key set (total_users, total_jobs, total_events, total_colleges, total_verifications, total_donations_paise). That set is not in any repo migration, so the landing stats showed 'NaN' x4. Partway through testing the live function was replaced with the 002_functions.sql version; it now returns verified_users/universities/colleges/open_jobs/upcoming_events/connections = 0 and the landing shows 0s. No hardcoded people, fake testimonials, fake numbers or demo users appear on any public page. The testimonial is read from the DB and hidden when absent (it is hidden now). Demo data exists only in supabase/seed.sql (institutions named 'Demo Technological University', 'Demo College of Engineering', 'Demo Institute of Management'; no users) and in supabase/.local-*-test.sql (fake auth.users such as alum@example.com 'Alum D', plus posts). If the user ran these against a local Supabase, that would explain 'demo user when run locally'.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "/api/stats (live DB function public.public_stats)", "issue": "During testing it returned an outdated key set that does not match the PublicStats type, so the landing page rendered NaN for all 4 stats. It was fixed mid-test by re-applying 002_functions.sql; now verified OK.", "priority": "HIGH (resolved during test)"}
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "landing Stats (Sections.tsx)", "issue": "formatNumber(stats[k]) has no guard: if any key is missing it renders 'NaN'. It should fall back to '—' when typeof value !== 'number'.", "selector": "[data-testid^='landing-stat-']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/directory", "issues": ["The college filter is a native <select>, inconsistent with the rest of the design system (minor)"]}
+    ]
+  },
+  "test_report_links": ["/app/alumnlink/tests/test_public_api.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Harden Stats in Sections.tsx: render '—' when stats[k] is not a number, so schema drift never shows NaN",
+    "Tell the user the 'demo' data they saw locally almost certainly comes from supabase/seed.sql ('Demo ...' colleges) and supabase/.local-*-test.sql (fake auth.users like alum@example.com 'Alum D'). These are run manually or by `supabase db reset` against a local Supabase, or the local .env.local points to a different/local project. Consider renaming the seed institutions or removing the .local-*.sql files from the repo",
+    "Make sure every migration in supabase/migrations is applied to the live project. The stale public_stats proves the live DB had drifted from the repo; check the other RPCs (directory_search, is_verified, start_conversation) for the same drift"
+  ],
+  "critical_code_review_comments": [
+    "Stats component trusts the RPC shape without runtime validation",
+    "getPublicStats casts data as PublicStats with no key check; validate it (e.g. zod) and return null on mismatch",
+    "seed.sql and the .local-*-test.sql files insert 'Demo' institutions and fake users; risky if ever run against the live project"
+  ],
+  "updated_files": ["/app/alumnlink/tests/test_public_api.py"],
+  "success_rate": {"backend": "100% (16/16) after the live RPC fix; 15/16 before", "frontend": "100% after the fix (stats were NaN before)"},
+  "test_credentials": "/app/memory/test_credentials.md is empty. Not needed: anonymous tests only",
+  "seed_data_creation": "None. No DB writes performed",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Next.js app at /app/alumnlink, live Supabase brswoxxnmbseiissjsie. Run: APP_URL=https://alumnlink-staging.preview.emergentagent.com python -m pytest /app/alumnlink/tests/test_public_api.py. These tests are read-only. Do not write to the DB.",
+  "rca of the issue": "NaN stats: the live public.public_stats() was an older definition (total_* keys) not present in the repo. The landing page indexes stats['verified_users'] etc., and Intl.NumberFormat.format(undefined) returns 'NaN'. Mitigation: re-apply migration 002 (done) and add a UI guard. 'Demo user locally': there is no hardcoded person in the app code. Demo rows come only from the seed.sql / .local-*.sql scripts, or from a local env pointing at a different Supabase project."
+}

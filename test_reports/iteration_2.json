@@ -1,0 +1,28 @@
+{
+  "summary": "Tested the Google sign-in fix and the login role chooser against the preview, with no DB writes and Google login not completed. All 28 pytest tests pass: 12 new in tests/test_auth_flow.py plus 16 regression tests. Code forwarding works: /?code=abc, /login?code=abc, /jobs?code=abc and /dashboard?code=abc each return 307 to /auth/callback?code=abc, and /api/health?code=abc is not forwarded. An invalid code redirects to /login?error=exchange on the public host (not localhost), and the page shows data-testid=login-error. A missing code redirects to /login?error=missing_code. The 'I am a' chooser works: clicking student/alumni/staff updates the URL (?as=), aria-checked (only one is true) and the hint text. Student and alumni hints mention choosing the college after sign-in; the staff hint says invite-only. Continue with Google on ?as=alumni sends the browser to brswoxxnmbseiissjsie.supabase.co/auth/v1/authorize, and redirect_to is https://alumnlink-staging.preview.emergentagent.com/auth/callback?next=%2Fonboarding%2Frole-select%3Frole%3DALUMNI (PKCE s256, prompt=select_account). The browser then reaches the Google account picker. Anonymous /onboarding/role-select redirects to /login. Regression checks pass: public pages 200, protected pages redirect to /login?next=, /api/health ok, landing stats show 0 (no NaN), and no horizontal overflow at 390px.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Site-URL fallback path", "issue": "When Supabase falls back to the Site URL, redirectTo is dropped entirely, so ?next is lost. A user who picked Alumni then lands on role-select with STUDENT preselected. They can still switch, but the role picked on /login is silently lost. Store the chosen role in a cookie/localStorage before OAuth and read it in role-select.", "affected_selectors": ["[data-testid=login-role-alumni]", "[data-testid=role-option-alumni]"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/alumnlink/tests/test_auth_flow.py", "/app/alumnlink/tests/test_public_api.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "The middleware forward only helps if the Supabase Site URL host is the host that is actually serving the app. The user's report shows Site URL = http://localhost:3000. Tell the user to set Supabase Auth > URL Configuration: Site URL = the production domain, and add Redirect URLs https://<prod-domain>/auth/callback**, https://alumnlink-staging.preview.emergentagent.com/auth/callback** and http://localhost:3000/auth/callback**. Otherwise production users will still be bounced to localhost.",
+    "Optional: keep the login role choice across the Site-URL fallback (cookie), so role-select preselects ALUMNI even when ?next is dropped."
+  ],
+  "critical_code_review_comments": [
+    "middleware.ts: the ?code forward fires on every non-API GET page. Any future page using a 'code' query param (e.g. a coupon or referral code) will be hijacked into /auth/callback. Consider restricting it to path '/' or '/login'.",
+    "auth/callback builds redirects from publicEnv.appUrl. Verified correct on preview (no localhost), but NEXT_PUBLIC_APP_URL must be set per environment or users get bounced cross-host.",
+    "The login error banner is generic for all error codes (exchange/missing_code/server). It is fine, but a 'link expired, try again' hint for exchange would help."
+  ],
+  "updated_files": ["/app/alumnlink/tests/test_auth_flow.py"],
+  "success_rate": {"backend": "100% (28/28)", "frontend": "100%"},
+  "test_credentials": "/app/memory/test_credentials.md is empty; not needed (anonymous flows only, Google OAuth not automatable)",
+  "seed_data_creation": "None. No DB writes",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/alumnlink && APP_URL=https://alumnlink-staging.preview.emergentagent.com python -m pytest tests/ -q. The site CSP blocks 'unsafe-eval', so Playwright page.wait_for_function with string predicates fails; poll get_attribute instead. Post-login dashboards per role are untested (needs real Google accounts)."
+}

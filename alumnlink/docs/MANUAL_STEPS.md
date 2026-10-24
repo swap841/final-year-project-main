@@ -1,0 +1,21 @@
+# MANUAL STEPS (owner)
+
+Do these once, in order. Nothing secret ever goes into git.
+
+1. **Supabase keys** — Supabase dashboard → your project → Project Settings → API → copy `anon public` into `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `service_role` into `SUPABASE_SERVICE_ROLE_KEY` (in `.env.local` locally and in Render → Environment).
+2. **Google provider** — Supabase → Authentication → Sign In / Providers → Google → Enable → paste Google Client ID + Client Secret → Save. (Never put these in the repo.)
+3. **URL configuration** — Supabase → Authentication → URL Configuration → Site URL = your app URL (e.g. `https://alumnlink.onrender.com`); Redirect URLs → add `http://localhost:3000/**` and `https://alumnlink.onrender.com/**`.
+4. **Google Cloud** — console.cloud.google.com → APIs & Services → Credentials → Create credentials → OAuth client ID → Web application → Authorized JavaScript origins: `http://localhost:3000`, your production URL → Authorized redirect URI: `https://brswoxxnmbseiissjsie.supabase.co/auth/v1/callback` → Create → copy ID/secret into step 2. Also fill the OAuth consent screen (app name, support email).
+5. **Run migrations** — Supabase → SQL Editor → New query → paste and run, one at a time: `supabase/migrations/001_schema.sql`, `002_functions.sql`, `003_rls.sql`, `004_storage.sql`, `005_triggers.sql`, `006_feed_mentorship.sql`, `007_photo_posts_matching.sql`, `008_system_scope.sql`, `009_announcements_verified.sql`. Optional demo data: `supabase/seed.sql`. Verify: Storage shows 4 buckets (`verification-docs` private); Database → Publications → `supabase_realtime` lists messages, notifications, connections, verification_requests, posts, post_likes, post_comments.
+6. **First Super Admin** — SQL Editor, replace the email with the Google account you will log in with, run:
+   ```sql
+   insert into public.invites (email, role, expires_at)
+   values (lower('you@gmail.com'), 'SUPER_ADMIN', now() + interval '30 days');
+   ```
+   Then open the app → Sign in with that Google account → you land on `/super-admin/stats`. (If you had already signed in before running it, open `/invite/<token>`: `select token from invites where role='SUPER_ADMIN';`.)
+7. **FCM VAPID key** — Firebase console → project `alumni-data-26c5f` → Project settings (gear) → Cloud Messaging → Web configuration → Web Push certificates → Generate key pair → copy into `NEXT_PUBLIC_FIREBASE_VAPID_KEY`.
+8. **FCM service account** — Firebase console → Project settings → Service accounts → Generate new private key → on Render paste the whole JSON on one line into `FIREBASE_SERVICE_ACCOUNT_JSON`; locally you may instead save it as `firebase-service-account.json` (git-ignored) and set `FIREBASE_SERVICE_ACCOUNT_JSON=./firebase-service-account.json`.
+9. **Razorpay** — dashboard.razorpay.com → Account & Settings → API Keys → Generate Test Key → set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `NEXT_PUBLIC_RAZORPAY_KEY_ID` (same key id). Then Account & Settings → Webhooks → Add New Webhook → URL `{APP_URL}/api/payments/webhook/razorpay`, secret = any strong random string (also put it in `RAZORPAY_WEBHOOK_SECRET`), events `payment.captured` and `payment.failed`. Manual UPI needs no keys: each College Admin enters the college UPI ID on `/college-admin/donations`.
+10. **SMTP (your new mailbox)** — Gmail: myaccount.google.com → Security → 2-Step Verification ON → App passwords → create "AlumnLink" → copy the 16-character password into `SMTP_PASS`; `SMTP_USER` = the Gmail address; `SMTP_FROM="AlumnLink <that-address@gmail.com>"`; keep `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`.
+11. **Render** — render.com → New → Web Service → connect the repo (root = `alumnlink`) → Runtime Node → Build command `yarn install --frozen-lockfile && yarn build` → Start command `yarn start` → Instance type Free → Environment: add every key from `.env.example` (set `NEXT_PUBLIC_APP_URL` to the Render URL) → Advanced → Health Check Path `/api/health` → Create. Optionally point a free uptime pinger at `/api/health` every 10 minutes to avoid cold starts.
+12. **Optional testimonial** — SQL: `insert into platform_settings(key, value) values ('landing_testimonial', '{"quote":"…","name":"…","role":"…"}');`

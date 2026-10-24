@@ -1,0 +1,10 @@
+{
+  "name": "alumnlink-root",
+  "private": true,
+  "scripts": {
+    "setup": "npm --prefix alumnlink install",
+    "dev": "npm --prefix alumnlink run dev",
+    "build": "npm --prefix alumnlink run build",
+    "start": "npm --prefix alumnlink run start"
+  }
+}

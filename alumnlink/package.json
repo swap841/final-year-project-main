@@ -1,0 +1,51 @@
+{
+  "name": "alumnlink",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start -p ${PORT:-3000}",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "^6.0.0",
+    "@react-three/drei": "10",
+    "@react-three/fiber": "9",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.118.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "date-fns": "^4.4.0",
+    "firebase": "^13.0.0",
+    "firebase-admin": "^14.5.0",
+    "next": "15",
+    "nodemailer": "^10.1.7",
+    "razorpay": "^2.9.8",
+    "react": "19",
+    "react-dom": "19",
+    "react-hook-form": "^7.90.0",
+    "server-only": "^0.0.1",
+    "tailwind-merge": "^3.7.0",
+    "three": "^0.186.1",
+    "zod": "3"
+  },
+  "devDependencies": {
+    "@eslint/eslintrc": "^3.3.7",
+    "@types/node": "^26.6.5",
+    "@types/nodemailer": "^8.0.2",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.186.0",
+    "autoprefixer": "^10.6.1",
+    "eslint": "9",
+    "eslint-config-next": "15",
+    "postcss": "^8.5.31",
+    "tailwindcss": "3",
+    "typescript": "^5.7"
+  }
+}
