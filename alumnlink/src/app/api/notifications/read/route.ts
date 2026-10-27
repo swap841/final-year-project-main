@@ -2,7 +2,7 @@
  * FILE: src/app/api/notifications/read/route.ts
  * PURPOSE: Mark notifications read (given ids, or all) for API clients / service worker.
  * TYPE: api-route
- * CALLED BY: external/mobile clients (web UI uses lib/actions/social → markAllNotificationsRead)
+ * CALLED BY: external/mobile clients (the web UI marks rows read inside app/(app)/notifications/page.tsx)
  * CALLS: lib/http, lib/validators → notificationReadSchema, lib/permissions → requireUser, lib/supabase/server (RLS own)
  * EXPORTS: POST(req)
  * CONTROL FLOW: origin → auth → validate → update is_read

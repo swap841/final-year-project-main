@@ -11,6 +11,7 @@
  */
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { useRealtime } from '@/hooks/useRealtime';
 import { useToast } from '@/hooks/useToast';
@@ -21,13 +22,15 @@ import type { Notification } from '@/types/database';
 export function NotificationBell() {
   const user = useUser();
   const { toast } = useToast();
+  const pathname = usePathname();
   const [count, setCount] = useState(0);
 
+  // Re-read on navigation: /notifications marks every row as read server-side, so the badge must drop to 0.
   useEffect(() => {
     createClient()
       .from('notifications').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('is_read', false)
       .then(({ count: c }) => setCount(c ?? 0), () => setCount(0));
-  }, [user.id]);
+  }, [user.id, pathname]);
 
   useRealtime<Notification>({ table: 'notifications', filter: `user_id=eq.${user.id}` }, (n) => {
     setCount((c) => c + 1);

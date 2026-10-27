@@ -9,6 +9,7 @@
  * SIZE: medium
  */
 import { universityScope } from '@/lib/scope';
+import Link from 'next/link';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { Card } from '@/components/ui/card';
 import { EmptyState, PageHeader } from '@/components/ui/display';
@@ -84,7 +85,7 @@ export default async function UnivUsersPage({ searchParams }: { searchParams: Pr
                   <div className="flex items-center gap-3">
                     <Avatar name={u.name} src={u.photo_url} size={32} />
                     <div>
-                      <p className="font-medium">{u.name ?? '—'}</p>
+                      <Link href={`/profile/${u.id}`} className="font-medium hover:underline">{u.name ?? '—'}</Link>
                       <p className="text-body-sm text-on-surface-variant">{u.email}</p>
                     </div>
                   </div>
@@ -112,7 +113,7 @@ export default async function UnivUsersPage({ searchParams }: { searchParams: Pr
                     {u.roles.some((r) => ALLOWED_ROLES.includes(r.role)) && (
                       <DeleteButton
                         id={u.id}
-                        kind="institution"
+                        kind="user"
                         label={`${u.name ?? u.email} (${u.roles.filter((r) => ALLOWED_ROLES.includes(r.role)).map((r) => ROLE_LABELS[r.role]).join(', ')})`}
                       />
                     )}

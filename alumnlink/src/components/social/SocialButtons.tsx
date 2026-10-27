@@ -1,17 +1,17 @@
 'use client';
 /**
  * FILE: src/components/social/SocialButtons.tsx
- * PURPOSE: ConnectButton, RespondButtons (accept/reject), MessageButton, MarkAllReadButton.
+ * PURPOSE: ConnectButton, RespondButtons (accept/reject), MessageButton.
  * TYPE: component
- * CALLED BY: app/(app)/profile/[id], app/(app)/connections, app/(app)/notifications
- * CALLS: lib/actions/social (sendConnection, respondConnection, startConversation, markAllNotificationsRead), hooks/useToast
- * EXPORTS: ConnectButton, RespondButtons, MessageButton, MarkAllReadButton
+ * CALLED BY: app/(app)/profile/[id], app/(app)/connections
+ * CALLS: lib/actions/social (sendConnection, respondConnection, startConversation), hooks/useToast
+ * EXPORTS: ConnectButton, RespondButtons, MessageButton
  * CONTROL FLOW: click → action → toast → refresh / navigate to conversation
  * SIZE: small
  */
 import { useRouter } from 'next/navigation';
 import { useTransition } from 'react';
-import { markAllNotificationsRead, respondConnection, sendConnection, startConversation } from '@/lib/actions/social';
+import { respondConnection, sendConnection, startConversation } from '@/lib/actions/social';
 import { useToast } from '@/hooks/useToast';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
@@ -53,13 +53,4 @@ export function MessageButton({ userId }: { userId: string }) {
     if (!r.ok) return toast(r.error, 'error');
     router.push(`/messages/${r.data}`);
   })}><Icon name="chat" className="text-[18px]" />Message</Button>;
-}
-
-export function MarkAllReadButton() {
-  const { toast } = useToast();
-  const [pending, start] = useTransition();
-  return <Button variant="outline" size="sm" loading={pending} data-testid="mark-all-read-btn" onClick={() => start(async () => {
-    const r = await markAllNotificationsRead();
-    if (!r.ok) toast(r.error, 'error');
-  })}>Mark all as read</Button>;
 }

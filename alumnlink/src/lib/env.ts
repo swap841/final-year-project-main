@@ -43,12 +43,17 @@ const serverSchema = z.object({
  * Absolute public base URL. Uses NEXT_PUBLIC_APP_URL when configured; otherwise
  * derives it from the request's public host (x-forwarded-host / host) so a deploy
  * that forgets the env var still redirects to the real host instead of localhost.
+ *
+ * A localhost value is ignored when the request itself came from a public host —
+ * copying .env.local to Vercel used to send every post-login redirect to the
+ * developer's machine on the first sign-in.
  */
 export function resolveAppUrl(headers?: Headers): string {
   const configured = process.env.NEXT_PUBLIC_APP_URL;
-  if (configured) return configured.replace(/\/+$/, '');
   const host = headers?.get('x-forwarded-host')?.split(',')[0]?.trim() || headers?.get('host');
   const proto = headers?.get('x-forwarded-proto')?.split(',')[0]?.trim() || 'https';
+  const isLocal = (value: string) => /^(https?:\/\/)?(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\/?$/i.test(value);
+  if (configured && !(isLocal(configured) && host && !isLocal(host))) return configured.replace(/\/+$/, '');
   return host ? `${proto}://${host}` : publicEnv.appUrl;
 }
 

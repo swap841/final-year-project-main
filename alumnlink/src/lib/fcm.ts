@@ -2,22 +2,46 @@
  * FILE: src/lib/fcm.ts
  * PURPOSE: Browser FCM flow — ask permission (after a user gesture), register service worker, get token, send to server.
  * TYPE: lib
- * CALLED BY: components/notifications/PushPrompt.tsx (button click), components/providers/PushProvider.tsx → listenForeground
+ * CALLED BY: components/notifications/PushPrompt.tsx (button click), components/providers/PushProvider.tsx (silent refresh)
  * CALLS: lib/firebase → getMessagingIfSupported, firebase/messaging getToken/onMessage, POST /api/fcm/register
- * EXPORTS: requestPermissionAndRegister(): Promise<'granted'|'denied'|'unsupported'>, listenForeground(cb): unsubscribe
- * CONTROL FLOW: 1. Notification.requestPermission → 2. register /firebase-messaging-sw.js → 3. getToken(vapid) → 4. POST /api/fcm/register → fcm_tokens upsert
+ * EXPORTS: requestPermissionAndRegister(), ensurePushToken(), listenForeground(cb)
+ * CONTROL FLOW: 1. Notification.requestPermission → 2. register SW (with Firebase config) → 3. getToken(vapid) → 4. POST /api/fcm/register
  * SIZE: small
  */
 import { getToken, onMessage } from 'firebase/messaging';
 import { getMessagingIfSupported } from '@/lib/firebase';
 import { publicEnv } from '@/lib/env';
 
-export async function requestPermissionAndRegister(): Promise<'granted' | 'denied' | 'unsupported'> {
-  const messaging = await getMessagingIfSupported();
-  if (!messaging || !publicEnv.firebaseVapidKey || !('serviceWorker' in navigator)) return 'unsupported';
+type Result = 'granted' | 'denied' | 'unsupported';
+
+let inFlight: Promise<Result> | null = null;
+
+/**
+ * The service worker is static, so its Firebase config is passed as query params at registration time.
+ * That keeps the SW on the same project as NEXT_PUBLIC_FIREBASE_* (and lets a redeploy update the config).
+ */
+function swUrl(): string {
+  const f = publicEnv.firebase;
+  const q = new URLSearchParams({
+    apiKey: f.apiKey,
+    authDomain: f.authDomain,
+    projectId: f.projectId,
+    storageBucket: f.storageBucket,
+    messagingSenderId: f.messagingSenderId,
+    appId: f.appId,
+  });
+  return `/firebase-messaging-sw.js?${q.toString()}`;
+}
+
+async function register(): Promise<Result> {
+  if (!publicEnv.firebaseVapidKey || !('serviceWorker' in navigator) || typeof Notification === 'undefined') return 'unsupported';
+  // Ask first: iOS Safari only shows the prompt while the click's user activation is still alive,
+  // and the dynamic `import()` inside getMessagingIfSupported() is enough to lose it.
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') return 'denied';
-  const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+  const messaging = await getMessagingIfSupported();
+  if (!messaging) return 'unsupported';
+  const registration = await navigator.serviceWorker.register(swUrl(), { scope: '/', updateViaCache: 'none' });
   const token = await getToken(messaging, { vapidKey: publicEnv.firebaseVapidKey, serviceWorkerRegistration: registration });
   if (!token) return 'unsupported';
   const res = await fetch('/api/fcm/register', {
@@ -27,8 +51,31 @@ export async function requestPermissionAndRegister(): Promise<'granted' | 'denie
   return res.ok ? 'granted' : 'unsupported';
 }
 
+/** Deduped so React StrictMode / double mounts do not register the SW or upsert the token twice. */
+export function requestPermissionAndRegister(): Promise<Result> {
+  if (!inFlight) inFlight = register().finally(() => { inFlight = null; });
+  return inFlight;
+}
+
+/**
+ * Re-registers quietly when the browser already granted permission. This recovers from a pruned token
+ * (e.g. FCM marked it unregistered) without asking the user to press "Enable" again.
+ */
+export async function ensurePushToken(): Promise<void> {
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+  try {
+    await requestPermissionAndRegister();
+  } catch {
+    // Unsupported browser / offline: nothing to do.
+  }
+}
+
 export async function listenForeground(cb: (msg: { title: string; body: string; url?: string }) => void): Promise<() => void> {
   const messaging = await getMessagingIfSupported();
   if (!messaging || typeof Notification === 'undefined' || Notification.permission !== 'granted') return () => undefined;
-  return onMessage(messaging, (p) => cb({ title: p.notification?.title ?? 'AlumnLink', body: p.notification?.body ?? '', url: p.data?.url }));
+  return onMessage(messaging, (p) => cb({
+    title: p.notification?.title ?? p.data?.title ?? 'AlumnLink',
+    body: p.notification?.body ?? p.data?.body ?? '',
+    url: p.data?.url,
+  }));
 }

@@ -3,9 +3,9 @@
  * FILE: src/lib/actions/social.ts
  * PURPOSE: Member mutations — connections, conversations/messages, profile + privacy, notifications read.
  * TYPE: server-action
- * CALLED BY: components/social/* (ConnectButton, RespondButtons, MessageButton, ChatWindow, ProfileForm, PrivacyForm, MarkAllReadButton)
+ * CALLED BY: components/social/* (ConnectButton, RespondButtons, MessageButton, ChatWindow, ProfileForm, PrivacyForm)
  * CALLS: lib/permissions (requireUser, requireVerified), lib/validators, lib/rate-limit (messages 60/min), lib/supabase/server (RLS), lib/notify
- * EXPORTS: sendConnection, respondConnection, startConversation, sendMessage, markConversationRead, updateProfile, setPrivacy, markAllNotificationsRead
+ * EXPORTS: sendConnection, respondConnection, startConversation, sendMessage, deleteMessage, markConversationRead, updateProfile, setPrivacy
  * CONTROL FLOW: validate → session → RLS write (policies enforce participant/receiver/member rules) → notify counterpart (row + FCM)
  * SIZE: medium
  */
@@ -59,7 +59,7 @@ export async function startConversation(otherId: unknown) {
     await requireUser();
     const supabase = await createClient();
     const { data, error } = await supabase.rpc('start_conversation', { other_user: id });
-    if (error) throw userError('You can only message accepted connections.');
+    if (error) throw userError('You cannot start a conversation with this user.');
     return data as string;
   });
 }
@@ -77,6 +77,19 @@ export async function sendMessage(input: unknown) {
     const name = await myName(s.userId);
     await Promise.all((others ?? []).map((o: { user_id: string }) => notify(o.user_id, 'message.new', { title: `Message from ${name}`, body: v.body.slice(0, 80), url: `/messages/${v.conversationId}` })));
     return data as Message;
+  });
+}
+
+export async function deleteMessage(messageId: unknown) {
+  return safeAction(async () => {
+    const id = uuid.parse(messageId);
+    const s = await requireUser();
+    const supabase = await createClient();
+    const { data, error } = await supabase.from('messages').delete().eq('id', id).eq('sender_id', s.userId).select('id').maybeSingle();
+    if (error) throw error;
+    if (!data) throw userError('You can only delete your own messages.');
+    revalidatePath('/messages');
+    return true;
   });
 }
 
@@ -115,16 +128,6 @@ export async function setPrivacy(input: unknown) {
     const supabase = await createClient();
     const { error } = await supabase.from('privacy_settings').upsert({ user_id: s.userId, field: v.field, visibility: v.visibility });
     if (error) throw error;
-    return true;
-  });
-}
-
-export async function markAllNotificationsRead() {
-  return safeAction(async () => {
-    const s = await requireUser();
-    const supabase = await createClient();
-    await supabase.from('notifications').update({ is_read: true }).eq('user_id', s.userId).eq('is_read', false);
-    revalidatePath('/notifications');
     return true;
   });
 }

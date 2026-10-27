@@ -106,7 +106,14 @@ export async function setRoleActive(roleId: unknown, active: boolean) {
     const db = createAdminClient();
     const { data: row } = await db.from('user_roles').select('id, user_id, role, college_id').eq('id', id).maybeSingle();
     if (!row || !['FACULTY', 'TPO', 'STUDENT', 'ALUMNI', 'SUPER_ADMIN', 'UNIV_ADMIN', 'COLLEGE_ADMIN'].includes(row.role)) throw userError('Only roles can be changed here.');
-    const s = await requireRole(['COLLEGE_ADMIN', 'UNIV_ADMIN', 'SUPER_ADMIN'], { collegeId: row.college_id });
+    const s = await requireRole(['COLLEGE_ADMIN', 'UNIV_ADMIN', 'SUPER_ADMIN']);
+    if (!s.roleNames.includes('SUPER_ADMIN')) {
+      // Platform/university admin roles have college_id = null, so requireRole's college check cannot scope them.
+      // Without this guard any College Admin could deactivate a University Admin or another Super Admin.
+      if (row.role === 'SUPER_ADMIN' || row.role === 'UNIV_ADMIN') throw userError('Only a Super Admin can change administrator roles.');
+      if (!row.college_id) throw userError('Not allowed.');
+      await requireRole(['COLLEGE_ADMIN'], { collegeId: row.college_id });
+    }
     if (row.user_id === s.userId && !s.roleNames.includes('SUPER_ADMIN')) throw userError('You cannot change your own role.');
     // Never deactivate the last active Super Admin.
     if (row.role === 'SUPER_ADMIN' && !active) {

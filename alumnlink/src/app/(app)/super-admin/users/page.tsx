@@ -9,6 +9,7 @@
  * SIZE: medium
  */
 import { requireRole } from '@/lib/permissions';
+import Link from 'next/link';
 import { Card } from '@/components/ui/card';
 import { EmptyState, PageHeader } from '@/components/ui/display';
 import { Table, Td, Th } from '@/components/ui/table';
@@ -61,7 +62,7 @@ export default async function SuperAdminUsersPage({ searchParams }: { searchPara
                   <div className="flex items-center gap-3">
                     <Avatar name={u.name} src={u.photo_url} size={32} />
                     <div>
-                      <p className="font-medium">{u.name ?? '—'}</p>
+                      <Link href={`/profile/${u.id}`} className="font-medium hover:underline">{u.name ?? '—'}</Link>
                       <p className="text-body-sm text-on-surface-variant">{u.email}</p>
                     </div>
                   </div>
@@ -90,7 +91,7 @@ export default async function SuperAdminUsersPage({ searchParams }: { searchPara
                     {u.roles.some((r) => r.role !== 'SUPER_ADMIN') && (
                       <DeleteButton
                         id={u.id}
-                        kind="institution"
+                        kind="user"
                         label={`${u.name ?? u.email} (${u.roles.map((r) => ROLE_LABELS[r.role]).join(', ')})`}
                       />
                     )}

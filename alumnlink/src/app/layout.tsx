@@ -22,7 +22,8 @@ export const metadata: Metadata = {
   metadataBase: new URL(publicEnv.appUrl),
   title: { default: 'AlumnLink — Verified alumni network for Indian colleges', template: '%s · AlumnLink' },
   description: 'Connect verified students, alumni, faculty and placement officers of your college. Jobs, events, mentorship and giving back.',
-  icons: { icon: '/icon.svg' },
+  icons: { icon: '/icon.svg', apple: '/apple-touch-icon.png' },
+  appleWebApp: { capable: true, title: 'AlumnLink', statusBarStyle: 'default' },
 };
 
 export const viewport: Viewport = { themeColor: '#000a24', width: 'device-width', initialScale: 1 };

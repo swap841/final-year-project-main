@@ -1,11 +1,11 @@
 /**
  * FILE: src/app/(app)/notifications/page.tsx
- * PURPOSE: Notification centre — paged list (newest first), unread highlight, mark-all-read.
+ * PURPOSE: Notification centre — paged list (newest first), unread highlight, auto mark-all-read on visit.
  * TYPE: page
  * CALLED BY: NotificationBell, sidebar
- * CALLS: lib/permissions → requireUser, lib/supabase/server (notifications RLS own), SocialButtons → MarkAllReadButton
+ * CALLS: lib/permissions → requireUser, lib/supabase/server (notifications RLS own)
  * EXPORTS: default NotificationsPage
- * CONTROL FLOW: range query → list with links to payload.url (internal paths only)
+ * CONTROL FLOW: range query → mark unread rows read → list with links to payload.url (internal paths only)
  * SIZE: small
  */
 import Link from 'next/link';
@@ -13,7 +13,6 @@ import { requireUser } from '@/lib/permissions';
 import { createClient } from '@/lib/supabase/server';
 import { EmptyState, PageHeader } from '@/components/ui/display';
 import { Pagination, pageRange } from '@/components/ui/table';
-import { MarkAllReadButton } from '@/components/social/SocialButtons';
 import { safeNextPath, timeAgo } from '@/lib/utils';
 import type { Notification } from '@/types/database';
 
@@ -23,9 +22,14 @@ export default async function NotificationsPage({ searchParams }: { searchParams
   const supabase = await createClient();
   const { data, count } = await supabase.from('notifications').select('*', { count: 'exact' }).eq('user_id', s.userId).order('created_at', { ascending: false }).range(from, to);
   const rows = (data ?? []) as Notification[];
+  // Opening the notification centre reads them: no extra "mark all read" click needed.
+  if (rows.some((n) => !n.is_read)) {
+    await supabase.from('notifications').update({ is_read: true }).eq('user_id', s.userId).eq('is_read', false);
+    rows.forEach((n) => { n.is_read = true; });
+  }
   return (
     <>
-      <PageHeader title="Notifications" action={rows.some((n) => !n.is_read) ? <MarkAllReadButton /> : null} />
+      <PageHeader title="Notifications" />
       {rows.length === 0 ? <EmptyState icon="notifications" title="You're all caught up" /> : (
         <ul className="divide-y divide-outline-variant rounded-xl border border-outline-variant bg-surface-container-lowest" data-testid="notifications-list">
           {rows.map((n) => (

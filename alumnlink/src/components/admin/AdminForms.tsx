@@ -12,6 +12,7 @@
 import { useState, useTransition } from 'react';
 import { useForm } from 'react-hook-form';
 import { createDepartment, createInstitution, deleteDepartment, deleteInstitution, saveGateway, setRoleActive, updateInstitution } from '@/lib/actions/admin';
+import { deleteUser } from '@/lib/actions/user-management';
 import { useToast } from '@/hooks/useToast';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/input';
@@ -92,7 +93,7 @@ export function DepartmentForm({ collegeId }: { collegeId: string }) {
   );
 }
 
-export function DeleteButton({ id, kind, label }: { id: string; kind: 'institution' | 'department'; label: string }) {
+export function DeleteButton({ id, kind, label }: { id: string; kind: 'institution' | 'department' | 'user'; label: string }) {
   const done = useResult();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
@@ -101,7 +102,8 @@ export function DeleteButton({ id, kind, label }: { id: string; kind: 'instituti
       <Button size="sm" variant="ghost" className="text-error" onClick={() => setOpen(true)} data-testid={`delete-${kind}-${id}`}>Delete</Button>
       <ConfirmDialog open={open} danger loading={pending} title={`Delete ${label}?`} message="This also removes everything linked to it. This cannot be undone." confirmLabel="Delete"
         onClose={() => setOpen(false)} onConfirm={() => start(async () => {
-          done(kind === 'institution' ? await deleteInstitution(id) : await deleteDepartment(id), 'Deleted');
+          const r = kind === 'institution' ? await deleteInstitution(id) : kind === 'department' ? await deleteDepartment(id) : await deleteUser({ userId: id });
+          done(r, 'Deleted');
           setOpen(false);
         })} />
     </>

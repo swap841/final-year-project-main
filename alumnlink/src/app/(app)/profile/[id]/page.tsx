@@ -27,13 +27,14 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const s = await requireUser();
   const supabase = await createClient();
-  const [{ data: u }, { data: a }, { data: roles }, { data: conn }, { data: privacy }, { data: mentorProfile }] = await Promise.all([
+  const [{ data: u }, { data: a }, { data: roles }, { data: conn }, { data: privacy }, { data: mentorProfile }, { data: canMessage }] = await Promise.all([
     supabase.from('users').select('*').eq('id', id).maybeSingle(),
     supabase.from('alumni').select('*').eq('user_id', id).maybeSingle(),
     supabase.from('user_roles').select('role, college:institutions!user_roles_college_id_fkey(name)').eq('user_id', id).eq('is_active', true),
     supabase.from('connections').select('*').or(`and(sender_id.eq.${s.userId},receiver_id.eq.${id}),and(sender_id.eq.${id},receiver_id.eq.${s.userId})`).maybeSingle(),
     supabase.rpc('visible_fields', { target: id }),
     supabase.from('mentorship_profiles').select('available').eq('mentor_id', id).maybeSingle(),
+    supabase.rpc('can_message', { other: id }),
   ]);
   const user = u as AppUser | null;
   if (!user) notFound();
@@ -57,7 +58,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
           </div>
           <div className="flex flex-wrap gap-2">
             {me ? <Link href="/profile/edit" className={buttonVariants({ variant: 'outline' })} data-testid="edit-profile-link">Edit profile</Link>
-              : c?.status === 'ACCEPTED' ? <>
+              : c?.status === 'ACCEPTED' || canMessage === true ? <>
                   <MessageButton userId={id} />
                   {showMentorRequest && <RequestMentorButton mentorId={id} name={user.name} />}
                 </>

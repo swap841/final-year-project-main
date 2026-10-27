@@ -1,16 +1,16 @@
 'use client';
 /**
  * FILE: src/components/providers/PushProvider.tsx
- * PURPOSE: Shows foreground FCM messages as toasts (only when permission already granted; never prompts on its own).
+ * PURPOSE: Shows foreground FCM messages as toasts and silently refreshes an existing FCM token.
  * TYPE: component
  * CALLED BY: components/layout/AppShell.tsx
- * CALLS: lib/fcm → listenForeground, hooks/useToast
+ * CALLS: lib/fcm → ensurePushToken, listenForeground, hooks/useToast
  * EXPORTS: PushProvider
- * CONTROL FLOW: mount → onMessage listener → toast(title) → unmount → unsubscribe
+ * CONTROL FLOW: mount → ensurePushToken (only if permission already granted) → onMessage listener → toast → unmount unsubscribe
  * SIZE: small
  */
 import { useEffect } from 'react';
-import { listenForeground } from '@/lib/fcm';
+import { ensurePushToken, listenForeground } from '@/lib/fcm';
 import { useToast } from '@/hooks/useToast';
 
 export function PushProvider() {
@@ -24,5 +24,8 @@ export function PushProvider() {
       off();
     };
   }, [toast]);
+  useEffect(() => {
+    ensurePushToken();
+  }, []);
   return null;
 }
