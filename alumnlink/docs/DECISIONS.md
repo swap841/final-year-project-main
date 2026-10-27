@@ -26,7 +26,7 @@ Every assumption made while building AlumnLink autonomously.
 18. Donation totals/counts come from `donation_summary()` (SUM/COUNT at query time; no counters stored). It is executable by service role only and called after `requireRole`.
 19. Admin stats pages use the service-role client **after** `requireRole()` and always filter by the caller's scope.
 20. Rate limiting is in-memory (single Render instance). Message limit is enforced inside the `sendMessage` server action; the auth-callback limit in middleware.
-21. CSRF: API routes check `Origin === NEXT_PUBLIC_APP_URL`; server actions rely on Next.js' built-in origin check; webhooks use HMAC signatures instead.
+21. CSRF: API routes check `Origin === APP_URL`; server actions rely on Next.js' built-in origin check; webhooks use HMAC signatures instead.
 22. Landing testimonial is read from `platform_settings` key `landing_testimonial` (`{"quote","name","role"}`); hidden if absent — no fake quotes.
 23. CSV exports are generated client-side from the rows on the current page (prefix-escaped against spreadsheet formula injection).
 24. Unused primitives from the brief (dropdown, data-table, `/_kit` route) were not created; tables use `Table` + `Pagination`, menus are inline.

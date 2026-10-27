@@ -13,7 +13,6 @@ import { z } from 'zod';
 export const publicEnv = {
   supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL ?? '',
   supabaseAnonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '',
-  appUrl: process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000',
   razorpayKeyId: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ?? '',
   firebase: {
     apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY ?? '',
@@ -27,6 +26,7 @@ export const publicEnv = {
 };
 
 const serverSchema = z.object({
+  APP_URL: z.string().default(''),
   SUPABASE_SERVICE_ROLE_KEY: z.string().default(''),
   FIREBASE_SERVICE_ACCOUNT_JSON: z.string().default(''),
   RAZORPAY_KEY_ID: z.string().default(''),
@@ -40,21 +40,22 @@ const serverSchema = z.object({
 });
 
 /**
- * Absolute public base URL. Uses NEXT_PUBLIC_APP_URL when configured; otherwise
+ * Absolute public base URL. Uses APP_URL (server-only) when configured; otherwise
  * derives it from the request's public host (x-forwarded-host / host) so a deploy
  * that forgets the env var still redirects to the real host instead of localhost.
+ * NEXT_PUBLIC_APP_URL is still read as a fallback for existing deployments.
  *
  * A localhost value is ignored when the request itself came from a public host —
  * copying .env.local to Vercel used to send every post-login redirect to the
  * developer's machine on the first sign-in.
  */
 export function resolveAppUrl(headers?: Headers): string {
-  const configured = process.env.NEXT_PUBLIC_APP_URL;
+  const configured = process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL;
   const host = headers?.get('x-forwarded-host')?.split(',')[0]?.trim() || headers?.get('host');
   const proto = headers?.get('x-forwarded-proto')?.split(',')[0]?.trim() || 'https';
   const isLocal = (value: string) => /^(https?:\/\/)?(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\/?$/i.test(value);
   if (configured && !(isLocal(configured) && host && !isLocal(host))) return configured.replace(/\/+$/, '');
-  return host ? `${proto}://${host}` : publicEnv.appUrl;
+  return host ? `${proto}://${host}` : 'http://localhost:3000';
 }
 
 export type ServerEnv = z.infer<typeof serverSchema>;

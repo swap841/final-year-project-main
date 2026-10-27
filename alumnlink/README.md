@@ -27,7 +27,7 @@ The app builds with an empty `.env.local`; missing keys produce clear runtime er
 - Build: `yarn install --frozen-lockfile && yarn build` (npm alternative: `npm install && npm run build`)
 - Start: `yarn start`
 - Health check path: `/api/health` (no DB call)
-- Environment: every key in `.env.example`; `NEXT_PUBLIC_APP_URL` = your Render URL; `FIREBASE_SERVICE_ACCOUNT_JSON` as single-line JSON.
+- Environment: every key in `.env.example`; `APP_URL` = your Render URL; `FIREBASE_SERVICE_ACCOUNT_JSON` as single-line JSON.
 
 ## Docs
 `docs/MANUAL_STEPS.md` (owner click-paths) · `docs/ROUTES.md` · `docs/CONTROL_FLOW.md` · `docs/FILE_MAP.md` · `docs/DECISIONS.md` · `docs/DESIGN_MAP.md` · `PROGRESS.md`
