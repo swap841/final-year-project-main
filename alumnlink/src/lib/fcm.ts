@@ -8,7 +8,7 @@
  * CONTROL FLOW: 1. Notification.requestPermission → 2. register SW (with Firebase config) → 3. getToken(vapid) → 4. POST /api/fcm/register
  * SIZE: small
  */
-import { getToken, onMessage } from 'firebase/messaging';
+import { getToken, onMessage, type Messaging } from 'firebase/messaging';
 import { getMessagingIfSupported } from '@/lib/firebase';
 import { publicEnv } from '@/lib/env';
 
@@ -46,7 +46,7 @@ async function register(): Promise<Result> {
   // The very first click on a fresh browser hits exactly that; the second click worked only
   // because the worker had finished activating in the meantime.
   await activated(registration);
-  const token = await getToken(messaging, { vapidKey: publicEnv.firebaseVapidKey, serviceWorkerRegistration: registration });
+  const token = await tokenFor(messaging, registration);
   if (!token) return 'unsupported';
   const res = await fetch('/api/fcm/register', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -55,8 +55,23 @@ async function register(): Promise<Result> {
   return res.ok ? 'granted' : 'unsupported';
 }
 
-/** Resolves once the worker is activated. Bounded, so a blocked install cannot hang the button forever. */
-function activated(reg: ServiceWorkerRegistration): Promise<void> {
+/** The push service can reject the first subscribe right after install/permission grant; a couple of retries cover it. */
+async function tokenFor(messaging: Messaging, registration: ServiceWorkerRegistration): Promise<string> {
+  const opts = { vapidKey: publicEnv.firebaseVapidKey, serviceWorkerRegistration: registration };
+  let last: unknown;
+  for (const wait of [0, 1200, 3000]) {
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    try {
+      return await getToken(messaging, opts);
+    } catch (err) {
+      last = err;
+      console.error('[push] getToken failed', err);
+    }
+  }
+  throw last;
+}
+
+/** Resolves once the worker is activated. Bounded, so a blocked install cannot hang the button forever. */function activated(reg: ServiceWorkerRegistration): Promise<void> {
   const worker = reg.active ?? reg.waiting ?? reg.installing;
   if (!worker || worker.state === 'activated') return Promise.resolve();
   return new Promise((resolve) => {
@@ -68,6 +83,7 @@ function activated(reg: ServiceWorkerRegistration): Promise<void> {
       if (worker.state === 'activated' || worker.state === 'redundant') finish();
     };
     worker.addEventListener('statechange', check);
+    check();
     setTimeout(finish, 10_000);
   });
 }
