@@ -3,7 +3,7 @@
  * PURPOSE: Student / Alumni home — live personal counts, latest approved jobs and upcoming events of own college.
  * TYPE: page
  * CALLED BY: ROLE_HOME.STUDENT/ALUMNI, verification approval notification
- * CALLS: lib/permissions → requireUser/collegeIdsFor, lib/supabase/server (connections, notifications, jobs, events counts + lists), mentorship/MentorSuggestions (students)
+ * CALLS: lib/permissions → requireUser/collegeIdsFor, lib/supabase/server (connections, notifications, jobs, events counts + lists), mentorship/MentorSuggestions (students), notifications/PushPrompt (banner)
  * EXPORTS: default DashboardPage
  * CONTROL FLOW: parallel count/list queries under RLS → cards
  * SIZE: medium
@@ -16,6 +16,7 @@ import { EmptyState, PageHeader, StatCard } from '@/components/ui/display';
 import { buttonVariants } from '@/components/ui/button';
 import { formatDateTime, timeAgo } from '@/lib/utils';
 import { MentorSuggestions } from '@/components/mentorship/MentorSuggestions';
+import { PushPrompt } from '@/components/notifications/PushPrompt';
 
 export default async function DashboardPage() {
   const s = await requireUser();
@@ -35,6 +36,7 @@ export default async function DashboardPage() {
     <>
       <PageHeader title={`Hello${me?.name ? `, ${me.name.split(' ')[0]}` : ''}`} description="Here's what's happening in your college network."
         action={isAlumni ? <Link href="/jobs/new" className={buttonVariants()} data-testid="dashboard-post-job">Post a job</Link> : <Link href="/directory" className={buttonVariants()} data-testid="dashboard-find-alumni">Find alumni</Link>} />
+      <PushPrompt banner />
       <div className="grid grid-cols-3 gap-4">
         <StatCard label="Connections" value={conn.count ?? 0} icon="diversity_3" testId="dash-stat-connections" />
         <StatCard label="Requests" value={pendingIn.count ?? 0} icon="person_add" testId="dash-stat-requests" />
