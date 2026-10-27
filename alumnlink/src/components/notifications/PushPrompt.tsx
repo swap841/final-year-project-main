@@ -42,7 +42,8 @@ export function PushPrompt({ compact, banner }: { compact?: boolean; banner?: bo
       const r = await requestPermissionAndRegister();
       setState(r === 'granted' ? 'granted' : 'denied');
       toast(r === 'granted' ? 'Push notifications enabled' : r === 'denied' ? 'Notifications blocked in browser settings' : 'Push is not available on this device', r === 'granted' ? 'success' : 'info');
-    } catch {
+    } catch (err) {
+      console.error('[push] enable failed', err);
       toast('Could not enable notifications', 'error');
     } finally {
       setBusy(false);

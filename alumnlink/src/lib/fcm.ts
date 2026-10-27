@@ -42,6 +42,10 @@ async function register(): Promise<Result> {
   const messaging = await getMessagingIfSupported();
   if (!messaging) return 'unsupported';
   const registration = await navigator.serviceWorker.register(swUrl(), { scope: '/', updateViaCache: 'none' });
+  // getToken() subscribes via pushManager, which throws on a worker that is still installing.
+  // The very first click on a fresh browser hits exactly that; the second click worked only
+  // because the worker had finished activating in the meantime.
+  await activated(registration);
   const token = await getToken(messaging, { vapidKey: publicEnv.firebaseVapidKey, serviceWorkerRegistration: registration });
   if (!token) return 'unsupported';
   const res = await fetch('/api/fcm/register', {
@@ -49,6 +53,23 @@ async function register(): Promise<Result> {
     body: JSON.stringify({ token, deviceInfo: navigator.userAgent.slice(0, 300) }),
   });
   return res.ok ? 'granted' : 'unsupported';
+}
+
+/** Resolves once the worker is activated. Bounded, so a blocked install cannot hang the button forever. */
+function activated(reg: ServiceWorkerRegistration): Promise<void> {
+  const worker = reg.active ?? reg.waiting ?? reg.installing;
+  if (!worker || worker.state === 'activated') return Promise.resolve();
+  return new Promise((resolve) => {
+    const finish = () => {
+      worker.removeEventListener('statechange', check);
+      resolve();
+    };
+    const check = () => {
+      if (worker.state === 'activated' || worker.state === 'redundant') finish();
+    };
+    worker.addEventListener('statechange', check);
+    setTimeout(finish, 10_000);
+  });
 }
 
 /** Deduped so React StrictMode / double mounts do not register the SW or upsert the token twice. */
