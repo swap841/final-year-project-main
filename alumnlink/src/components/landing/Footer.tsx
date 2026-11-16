@@ -22,7 +22,7 @@ export function Footer() {
         <nav className="flex flex-wrap gap-5 text-label-md text-on-surface-variant" aria-label="Footer">
           <Link href="/directory">Directory</Link><Link href="/jobs">Jobs</Link><Link href="/events">Events</Link><Link href="/login">Sign in</Link>
         </nav>
-        <p className="text-body-sm text-outline">© {new Date().getFullYear()} AlumnLink · Made in India</p>
+        <p className="text-body-sm text-outline">© {new Date().getFullYear()} AlumnLink · Made by project group 3</p>
       </div>
     </footer>
   );
