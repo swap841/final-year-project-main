@@ -31,3 +31,14 @@ Every assumption made while building AlumnLink autonomously.
 23. CSV exports are generated client-side from the rows on the current page (prefix-escaped against spreadsheet formula injection).
 24. Unused primitives from the brief (dropdown, data-table, `/_kit` route) were not created; tables use `Table` + `Pagination`, menus are inline.
 25. Hidden `supabase/.local-stub.sql` and `.local-rls-test.sql` are local-only helpers used to validate migrations + RLS on vanilla Postgres. Never run them on Supabase.
+
+## Wave 0 and Wave 1 (security + speed fixes)
+26. **Directory is signed-in only.** `directory_search` is revoked from `anon` and checks `is_verified()`; `/directory` shows a sign-in prompt to anonymous visitors. Migration 012 also fixes the WHERE precedence (college + search filters now apply to the students/alumni branch) and pins `students.college_id` / `alumni.college_id` on self-update.
+27. **audit_logs is append-only** (trigger blocks UPDATE/DELETE; the only allowed update is the FK nulling `actor_id` when a user is deleted).
+28. **CSP is set per request in middleware with a nonce** (`lib/csp.ts`), `script-src 'self' 'nonce-…' 'strict-dynamic'`; `next.config.mjs` keeps the other headers. Consequence: pages render dynamically — the 60 s cache for the landing stats now lives in `getPublicStats()` (`unstable_cache`), not in page revalidation.
+29. **Rate limiting** covers every `/api/*` route (120/min per IP, middleware) plus the existing per-route buckets; still in-memory for a single Render instance (move to Redis when a second instance is added).
+30. **Outbound calls have timeouts** (`lib/timeout.ts`): SMTP 10 s connect/greeting, 15 s socket; FCM 8 s; Razorpay order 10 s; `/api/health` DB check 2 s and returns 503 when the DB is down.
+31. **`/api/stats` returns 503 when the RPC fails** (was `{stats: null}`); the RPC error is logged.
+32. **Logs are one-line JSON** via `lib/log.ts` (`ts`, `level`, `event`, fields) — API errors, health, stats, webhooks.
+33. **Migration 013** adds the missing indexes (notifications by time, post_likes by user, posts by author, jobs by poster, events by creator, event registrations by event, mentorship requests by student, verification requests by user).
+34. **Directory search is debounced** (300 ms, client component `DirectorySearch`) and each main route has its own `loading.tsx` skeleton.
