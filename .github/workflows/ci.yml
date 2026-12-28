@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  app:
+    name: typecheck · lint · build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: alumnlink
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        run: npm install --no-audit --no-fund
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
+
+  sql:
+    name: migrations + RLS tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: alumnlink_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: alumnlink_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stub Supabase schemas
+        run: psql -v ON_ERROR_STOP=1 -f alumnlink/supabase/.local-stub.sql
+      - name: Apply migrations 001-012 in order
+        run: |
+          for f in alumnlink/supabase/migrations/*.sql; do
+            echo "== $f"
+            psql -v ON_ERROR_STOP=1 -f "$f"
+          done
+      - name: Seed
+        run: psql -v ON_ERROR_STOP=1 -f alumnlink/supabase/seed.sql
+      - name: Security test 012
+        run: psql -v ON_ERROR_STOP=1 -f alumnlink/supabase/tests/012_security_fixes.sql
+
+  live:
+    name: pytest (live URL)
+    runs-on: ubuntu-latest
+    if: ${{ vars.APP_URL != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pytest requests
+      - run: pytest -q alumnlink/tests
+        env:
+          APP_URL: ${{ vars.APP_URL }}
