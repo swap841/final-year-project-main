@@ -1,12 +1,12 @@
 /**
  * FILE: src/middleware.ts
- * PURPOSE: Every request — rate limit sensitive paths, refresh Supabase session, protect private routes, role-gate folders,
+ * PURPOSE: Every request — rate limit sensitive paths and /api/* (AL-05), refresh Supabase session, protect private routes, role-gate folders,
  *          send unverified STUDENT/ALUMNI to onboarding.
  * TYPE: config
  * CALLED BY: Next.js runtime (all matched requests)
  * CALLS: lib/supabase/middleware → updateSession, lib/rate-limit → rateLimit/tooManyRequests, lib/constants → ROLE_GATES/homeForRoles
  * EXPORTS: middleware(req), config.matcher
- * CONTROL FLOW: 1. rate-limit /auth/callback → 2. updateSession (refresh cookies) → 3. public? pass → 4. no user? → /login?next=
+ * CONTROL FLOW: 0. rate-limit /api/* per IP → 1. rate-limit /auth/callback → 2. updateSession (refresh cookies) → 3. public? pass → 4. no user? → /login?next=
  *               → 5. load roles (RLS own) → 6. ROLE_GATES prefix check → 7. no roles → /onboarding/role-select
  *               → 8. member-only & !is_verified() → /onboarding/pending → 9. pass
  * SIZE: medium
@@ -27,6 +27,11 @@ const ONBOARDING_OK = [/^\/onboarding\//, /^\/invite\//, /^\/settings\/account$/
 export async function middleware(req: NextRequest) {
   const path = req.nextUrl.pathname;
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
+
+  if (path.startsWith('/api/')) {
+    const rl = rateLimit(`api:${ip}`, LIMITS.api.limit, LIMITS.api.windowMs);
+    if (!rl.ok) return tooManyRequests(rl.retryAfter);
+  }
 
   if (path.startsWith('/auth/callback')) {
     const rl = rateLimit(`auth:${ip}`, LIMITS.authCallback.limit, LIMITS.authCallback.windowMs);

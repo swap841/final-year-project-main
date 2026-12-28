@@ -25,6 +25,8 @@ function getTransport(): Transporter {
     const e = serverEnv();
     transport = nodemailer.createTransport({
       host: e.SMTP_HOST, port: e.SMTP_PORT, secure: e.SMTP_PORT === 465, auth: { user: e.SMTP_USER, pass: e.SMTP_PASS },
+      // AL-10: a hung SMTP server must not hold a request open.
+      connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 15_000,
     });
   }
   return transport;

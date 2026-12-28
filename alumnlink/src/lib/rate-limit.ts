@@ -2,7 +2,7 @@
  * FILE: src/lib/rate-limit.ts
  * PURPOSE: In-memory sliding-window rate limiter (single Render instance) + 429 response helper.
  * TYPE: lib
- * CALLED BY: middleware.ts, app/api/invites/create, app/api/payments/*, app/api/fcm/register, lib/actions/messages.ts
+ * CALLED BY: middleware.ts (/api/* and /auth/callback), app/api/invites/create, app/api/payments/*, app/api/fcm/register, lib/actions/messages.ts
  * CALLS: none
  * EXPORTS: rateLimit(key, limit, windowMs): {ok, retryAfter}; tooManyRequests(retryAfter): Response; LIMITS
  * CONTROL FLOW: 1. drop timestamps older than window → 2. if count ≥ limit return retryAfter → 3. else record hit
@@ -12,6 +12,7 @@ const buckets = new Map<string, number[]>();
 const MAX_KEYS = 50_000;
 
 export const LIMITS = {
+  api: { limit: 120, windowMs: 60_000 },
   authCallback: { limit: 20, windowMs: 60_000 },
   invites: { limit: 10, windowMs: 3_600_000 },
   messages: { limit: 60, windowMs: 60_000 },

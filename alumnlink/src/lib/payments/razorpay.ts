@@ -13,6 +13,7 @@ import crypto from 'crypto';
 import Razorpay from 'razorpay';
 import { publicEnv, serverEnv } from '@/lib/env';
 import type { PaymentProviderAdapter } from '@/lib/payments/types';
+import { withTimeout } from '@/lib/timeout';
 
 function safeEqual(a: string, b: string): boolean {
   const x = Buffer.from(a);
@@ -34,7 +35,10 @@ export const razorpayAdapter: PaymentProviderAdapter = {
   async createOrder({ amountPaise, donationId, donor }) {
     const e = serverEnv();
     const rzp = new Razorpay({ key_id: e.RAZORPAY_KEY_ID, key_secret: e.RAZORPAY_KEY_SECRET });
-    const order = await rzp.orders.create({ amount: amountPaise, currency: 'INR', receipt: donationId.slice(0, 40), notes: { donationId } });
+    const order = await withTimeout(
+      rzp.orders.create({ amount: amountPaise, currency: 'INR', receipt: donationId.slice(0, 40), notes: { donationId } }),
+      10_000, 'razorpay order',
+    );
     return {
       providerOrderId: order.id,
       checkoutPayload: {

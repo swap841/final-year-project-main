@@ -15,6 +15,7 @@ import { readFileSync } from 'fs';
 import { cert, getApps, initializeApp, type App } from 'firebase-admin/app';
 import { getMessaging } from 'firebase-admin/messaging';
 import { serverEnv } from '@/lib/env';
+import { withTimeout } from '@/lib/timeout';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 let app: App | null = null;
@@ -58,11 +59,11 @@ export async function sendPush(userId: string, msg: { title: string; body: strin
     const { data } = await db.from('fcm_tokens').select('token').eq('user_id', userId);
     const tokens = (data ?? []).map((t: { token: string }) => t.token);
     if (tokens.length === 0) return;
-    const res = await getMessaging(a).sendEachForMulticast({
+    const res = await withTimeout(getMessaging(a).sendEachForMulticast({
       tokens,
       data: { title: msg.title, body: msg.body, url: msg.url },
       webpush: { headers: { Urgency: 'high', TTL: '86400' } },
-    });
+    }), 8000, 'fcm send');
     if (res.failureCount > 0) {
       const first = res.responses.find((r) => !r.success)?.error;
       console.error(`[fcm] ${res.failureCount}/${tokens.length} push(es) failed for user ${userId}: ${first?.code ?? 'unknown'} ${first?.message ?? ''}`);
