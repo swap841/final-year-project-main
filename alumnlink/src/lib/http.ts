@@ -12,6 +12,7 @@ import 'server-only';
 import { ZodError } from 'zod';
 import { resolveAppUrl } from '@/lib/env';
 import { PermissionError } from '@/lib/permissions';
+import { log } from '@/lib/log';
 
 export function json(data: unknown, status = 200): Response {
   return Response.json(data, { status });
@@ -39,6 +40,6 @@ export function clientIp(req: Request): string {
 export function handleError(err: unknown): Response {
   if (err instanceof ZodError) return json({ error: err.issues[0]?.message ?? 'Invalid input' }, 400);
   if (err instanceof PermissionError) return json({ error: err.message }, err.status);
-  console.error('[api]', err instanceof Error ? err.message : 'unknown error');
+  log('error', 'api.error', { error: err instanceof Error ? err.message : String(err) });
   return json({ error: 'Something went wrong. Please try again.' }, 500);
 }

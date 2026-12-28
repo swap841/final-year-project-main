@@ -10,6 +10,7 @@
  */
 import { createAnonClient } from '@/lib/supabase/server';
 import { withTimeout } from '@/lib/timeout';
+import { log } from '@/lib/log';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,7 +28,7 @@ export async function GET() {
       { headers: { 'Cache-Control': 'no-store' } },
     );
   } catch (err) {
-    console.error('[health] db check failed', err instanceof Error ? err.message : String(err));
+    log('error', 'health.db_down', { ms: Date.now() - started, error: err instanceof Error ? err.message : String(err) });
     return Response.json(
       { ok: false, db: 'down', ms: Date.now() - started, ts: new Date().toISOString() },
       { status: 503, headers: { 'Cache-Control': 'no-store' } },

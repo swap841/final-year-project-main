@@ -11,6 +11,7 @@
 import { getAdapter } from '@/lib/payments';
 import { settleDonation } from '@/lib/payments/complete';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { log } from '@/lib/log';
 
 export async function POST(req: Request, { params }: { params: Promise<{ provider: string }> }) {
   const adapter = getAdapter((await params).provider);
@@ -31,10 +32,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ provide
   const db = createAdminClient();
   const { data: ev, error } = await db.from('payment_events').insert({ provider: adapter.id, event_id: result.eventId, payload }).select('id').single();
   if (error) {
-    if (error.code === '23505') return Response.json({ ok: true, duplicate: true });
-    console.error('[webhook]', error.message);
+    if (error.code === '23505') {
+      log('info', 'webhook.duplicate', { provider: adapter.id, eventId: result.eventId });
+      return Response.json({ ok: true, duplicate: true });
+    }
+    log('error', 'webhook.store_failed', { provider: adapter.id, error: error.message });
     return Response.json({ error: 'Storage error' }, { status: 500 });
   }
+  log('info', 'webhook.received', { provider: adapter.id, eventId: result.eventId, status: result.status });
   if (result.status !== 'IGNORED' && result.orderId) {
     await settleDonation({ provider: adapter.id, orderId: result.orderId }, result.status, result.paymentId, null);
   }

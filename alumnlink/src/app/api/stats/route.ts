@@ -9,12 +9,14 @@
  * SIZE: small
  */
 import { getPublicStats } from '@/lib/supabase/queries/stats';
+import { log } from '@/lib/log';
 
 export const revalidate = 60;
 
 export async function GET() {
   const stats = await getPublicStats();
   if (!stats) {
+    log('error', 'stats.unavailable', {});
     return Response.json({ error: 'Stats are unavailable right now.' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
   }
   return Response.json({ stats }, { headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=120' } });

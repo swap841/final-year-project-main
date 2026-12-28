@@ -6,7 +6,7 @@
  * CALLED BY: Next.js runtime (all matched requests)
  * CALLS: lib/supabase/middleware → updateSession, lib/rate-limit → rateLimit/tooManyRequests, lib/constants → ROLE_GATES/homeForRoles
  * EXPORTS: middleware(req), config.matcher
- * CONTROL FLOW: 0. rate-limit /api/* per IP → 1. rate-limit /auth/callback → 2. updateSession (refresh cookies) → 3. public? pass → 4. no user? → /login?next=
+ * CONTROL FLOW: 0. per-request CSP nonce → 1. rate-limit /api/* per IP → 2. rate-limit /auth/callback → 3. updateSession (refresh cookies) → 4. public? pass → 5. no user? → /login?next=
  *               → 5. load roles (RLS own) → 6. ROLE_GATES prefix check → 7. no roles → /onboarding/role-select
  *               → 8. member-only & !is_verified() → /onboarding/pending → 9. pass
  * SIZE: medium
@@ -15,6 +15,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { updateSession } from '@/lib/supabase/middleware';
 import { LIMITS, rateLimit, tooManyRequests } from '@/lib/rate-limit';
 import { ROLE_GATES, STAFF_ROLES, homeForRoles } from '@/lib/constants';
+import { buildCsp } from '@/lib/csp';
 import type { UserRole } from '@/types/database';
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
@@ -27,6 +28,13 @@ const ONBOARDING_OK = [/^\/onboarding\//, /^\/invite\//, /^\/settings\/account$/
 export async function middleware(req: NextRequest) {
   const path = req.nextUrl.pathname;
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
+
+  // AL-06: a fresh nonce per request; Next.js reads the CSP header on the request and stamps its scripts with it.
+  const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
+  const csp = buildCsp(nonce);
+  const reqHeaders = new Headers(req.headers);
+  reqHeaders.set('x-nonce', nonce);
+  reqHeaders.set('Content-Security-Policy', csp);
 
   if (path.startsWith('/api/')) {
     const rl = rateLimit(`api:${ip}`, LIMITS.api.limit, LIMITS.api.windowMs);
@@ -43,9 +51,14 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  const session = await updateSession(req);
-  if (!session) return NextResponse.next();
+  const session = await updateSession(req, reqHeaders);
+  if (!session) {
+    const res = NextResponse.next({ request: { headers: reqHeaders } });
+    res.headers.set('Content-Security-Policy', csp);
+    return res;
+  }
   const { response, supabase, user } = session;
+  response.headers.set('Content-Security-Policy', csp);
 
   if (PUBLIC.some((r) => r.test(path))) return response;
 
@@ -56,6 +69,7 @@ export async function middleware(req: NextRequest) {
     if (to === '/login') url.searchParams.set('next', path);
     const res = NextResponse.redirect(url);
     response.cookies.getAll().forEach((c) => res.cookies.set(c));
+    res.headers.set('Content-Security-Policy', csp);
     return res;
   };
 
