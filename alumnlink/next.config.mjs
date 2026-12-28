@@ -18,6 +18,13 @@ const nextConfig = {
   outputFileTracingRoot: path.dirname(fileURLToPath(import.meta.url)),
   poweredByHeader: false,
   compress: true,
+  images: {
+    // Avatars live in Supabase Storage or come from Google; next/image resizes them to WebP (AL-13).
+    remotePatterns: [
+      { protocol: 'https', hostname: '**.supabase.co' },
+      { protocol: 'https', hostname: 'lh3.googleusercontent.com' },
+    ],
+  },
   async headers() {
     return [
       {

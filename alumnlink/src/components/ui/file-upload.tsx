@@ -6,7 +6,7 @@
  * CALLED BY: components/onboarding/VerifyForm.tsx (verification-docs), components/profile/ProfileForm.tsx (avatars), components/feed/Composer.tsx (post-images)
  * CALLS: lib/supabase/client → storage.from(bucket).upload
  * EXPORTS: FileUpload
- * CONTROL FLOW: 1. choose file → 2. check type/size → 3. upload with random name → 4. onUploaded(path)
+ * CONTROL FLOW: 1. choose file → 2. check type/size → 3. convert images to WebP (not verification docs) → 4. upload with random name → 5. onUploaded(path)
  * SIZE: small
  */
 import { useId, useState } from 'react';
@@ -14,6 +14,23 @@ import { createClient } from '@/lib/supabase/client';
 import { Icon } from '@/components/ui/icon';
 
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' };
+
+// Convert a JPEG/PNG to WebP in the browser before upload (smaller files, same look). Falls back to the original on any error.
+async function toWebp(file: File): Promise<File> {
+  if (!['image/jpeg', 'image/png'].includes(file.type)) return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const canvas = document.createElement('canvas');
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    canvas.getContext('2d')?.drawImage(bitmap, 0, 0);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.85));
+    if (!blob) return file;
+    return new File([blob], file.name.replace(/\.[^.]+$/, '.webp'), { type: 'image/webp' });
+  } catch {
+    return file;
+  }
+}
 
 export function FileUpload(p: { bucket: 'verification-docs' | 'avatars' | 'post-images'; userId: string; accept: string[]; maxMb: number; label: string; onUploaded: (path: string) => void; testId: string }) {
   const id = useId();
@@ -25,9 +42,11 @@ export function FileUpload(p: { bucket: 'verification-docs' | 'avatars' | 'post-
     if (!p.accept.includes(file.type)) return setState({ busy: false, error: 'Unsupported file type.' });
     if (file.size > p.maxMb * 1024 * 1024) return setState({ busy: false, error: `File must be under ${p.maxMb} MB.` });
     setState({ busy: true });
-    const path = `${p.userId}/${crypto.randomUUID()}.${EXT[file.type]}`;
+    const upload = p.bucket === 'verification-docs' ? file : await toWebp(file);
+    const type = upload.type || file.type;
+    const path = `${p.userId}/${crypto.randomUUID()}.${EXT[type] ?? 'bin'}`;
     try {
-      const { error } = await createClient().storage.from(p.bucket).upload(path, file, { contentType: file.type, upsert: false });
+      const { error } = await createClient().storage.from(p.bucket).upload(path, upload, { contentType: type, upsert: false });
       if (error) throw error;
       setState({ busy: false, name: file.name });
       p.onUploaded(path);

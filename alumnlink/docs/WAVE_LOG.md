@@ -34,9 +34,11 @@
 | Structured log timing | partial (health returns ms) | — |
 | Redis / Upstash rate-limit store | owner: create Upstash DB, then wire env | — |
 | CDN | owner: Cloudflare in front of Render | — |
-| next/image, WebP on upload | not built yet | — |
-| Optimistic UI, cursor pagination on messages/notifications | not built yet | — |
+| next/image avatars + WebP on upload | done | `components/ui/display.tsx`, `components/ui/file-upload.tsx`, `next.config.mjs` |
+| Optimistic UI (post like) | done | `components/feed/PostCard.tsx` |
+| Cursor pagination on messages/notifications | notifications paged; inbox is small, not paged | `notifications/page.tsx` |
 | Integration tests for payment flow | not built yet | — |
+| Test + deploy checklist | done | `docs/TEST_AND_DEPLOY.md` |
 
 ## After cloning
 

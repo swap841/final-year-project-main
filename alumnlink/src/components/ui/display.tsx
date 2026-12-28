@@ -3,11 +3,12 @@
  * PURPOSE: Small display primitives — Avatar (initials fallback), Skeleton, EmptyState, StatCard, PageHeader.
  * TYPE: component
  * CALLED BY: almost every page, loading.tsx files
- * CALLS: next/image-free <img> for Supabase/Google avatars, lib/utils → initials/cn, components/ui/icon
+ * CALLS: next/image for Supabase/Google avatars (resized + WebP, AL-13), lib/utils → initials/cn, components/ui/icon
  * EXPORTS: Avatar, Skeleton, EmptyState, StatCard, PageHeader, ListSkeleton
  * CONTROL FLOW: presentational
  * SIZE: small
  */
+import Image from 'next/image';
 import type { ReactNode } from 'react';
 import { cn, formatNumber, initials } from '@/lib/utils';
 import { Icon } from '@/components/ui/icon';
@@ -15,8 +16,7 @@ import { Icon } from '@/components/ui/icon';
 export function Avatar({ name, src, size = 40, className }: { name?: string | null; src?: string | null; size?: number; className?: string }) {
   const style = { width: size, height: size, fontSize: Math.max(11, size * 0.38) };
   if (src) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={src} alt={name ?? 'Avatar'} style={style} className={cn('rounded-[9999px] object-cover', className)} referrerPolicy="no-referrer" />;
+    return <Image src={src} alt={name ?? 'Avatar'} width={size} height={size} style={{ width: size, height: size }} className={cn('rounded-[9999px] object-cover', className)} referrerPolicy="no-referrer" />;
   }
   return (
     <span style={style} aria-label={name ?? 'Avatar'} className={cn('inline-flex shrink-0 items-center justify-center rounded-[9999px] bg-primary-fixed font-semibold text-on-primary-fixed', className)}>
