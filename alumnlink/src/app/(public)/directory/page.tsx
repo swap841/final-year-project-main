@@ -14,8 +14,8 @@ import { createClient } from '@/lib/supabase/server';
 import { getSession } from '@/lib/permissions';
 import { Avatar, EmptyState, PageHeader } from '@/components/ui/display';
 import { Badge } from '@/components/ui/badge';
-import { Button, buttonVariants } from '@/components/ui/button';
-import { Input, Select } from '@/components/ui/input';
+import { buttonVariants } from '@/components/ui/button';
+import { DirectorySearch } from '@/components/directory/DirectorySearch';
 import { PAGE_SIZE, ROLE_LABELS } from '@/lib/constants';
 import type { DirectoryEntry } from '@/types/database';
 
@@ -52,11 +52,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
         />
       ) : (
       <>
-      <form className="mb-6 flex flex-wrap gap-2">
-        <Input name="q" defaultValue={sp.q} placeholder="Name, headline or company" aria-label="Search directory" className="max-w-sm" data-testid="directory-search-input" />
-        <Select name="college" defaultValue={college ?? ''} aria-label="College" className="max-w-xs" data-testid="directory-college-select"><option value="">All colleges</option>{(colleges ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
-        <Button type="submit" variant="outline" data-testid="directory-search-btn">Search</Button>
-      </form>
+      <DirectorySearch q={sp.q ?? ''} college={college} colleges={colleges ?? []} />
       {rows.length === 0 ? <EmptyState icon="groups" title="No members found" /> : (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="directory-list">
           {rows.map((m) => {
