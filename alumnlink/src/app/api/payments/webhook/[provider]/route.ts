@@ -22,8 +22,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ provide
   } catch {
     return Response.json({ error: 'Invalid signature' }, { status: 401 });
   }
+  let payload: unknown;
+  try {
+    payload = JSON.parse(raw);
+  } catch {
+    return Response.json({ error: 'Invalid JSON body' }, { status: 400 });
+  }
   const db = createAdminClient();
-  const { data: ev, error } = await db.from('payment_events').insert({ provider: adapter.id, event_id: result.eventId, payload: JSON.parse(raw) }).select('id').single();
+  const { data: ev, error } = await db.from('payment_events').insert({ provider: adapter.id, event_id: result.eventId, payload }).select('id').single();
   if (error) {
     if (error.code === '23505') return Response.json({ ok: true, duplicate: true });
     console.error('[webhook]', error.message);
