@@ -1,6 +1,6 @@
 /**
  * FILE: src/app/(public)/directory/page.tsx
- * PURPOSE: Directory of verified students/alumni — limited public view (name, headline, college, batch); full profiles only when signed in.
+ * PURPOSE: Directory of verified students/alumni — signed-in verified members only (AL-01); anonymous visitors get a sign-in prompt.
  * TYPE: page
  * CALLED BY: GET /directory, nav
  * CALLS: lib/supabase/server → rpc directory_search (SECURITY DEFINER, no contact fields), institutions (college filter), lib/permissions → getSession
@@ -14,7 +14,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getSession } from '@/lib/permissions';
 import { Avatar, EmptyState, PageHeader } from '@/components/ui/display';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/input';
 import { PAGE_SIZE, ROLE_LABELS } from '@/lib/constants';
 import type { DirectoryEntry } from '@/types/database';
@@ -29,17 +29,29 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
   const page = Math.max(1, Number(sp.page) || 1);
   const supabase = await createClient();
   const college = sp.college && /^[0-9a-f-]{36}$/.test(sp.college) ? sp.college : null;
-  const [session, { data: colleges }, { data }] = await Promise.all([
-    getSession(),
+  const session = await getSession();
+  const [{ data: colleges }, { data }] = await Promise.all([
     supabase.from('institutions').select('id, name').eq('type', 'COLLEGE').order('name').limit(500),
-    supabase.rpc('directory_search', { q: sp.q?.slice(0, 60) ?? null, college, lim: PAGE_SIZE + 1, off: (page - 1) * PAGE_SIZE }),
+    // AL-01: directory_search is authenticated-only — never call it without a session.
+    session
+      ? supabase.rpc('directory_search', { q: sp.q?.slice(0, 60) ?? null, college, lim: PAGE_SIZE + 1, off: (page - 1) * PAGE_SIZE })
+      : Promise.resolve({ data: [] as DirectoryEntry[] }),
   ]);
   const all = (data ?? []) as DirectoryEntry[];
   const rows = all.slice(0, PAGE_SIZE);
   const qs = (p: number) => `/directory?${new URLSearchParams({ ...(sp.q ? { q: sp.q } : {}), ...(college ? { college } : {}), page: String(p) })}`;
   return (
     <div className="mx-auto max-w-content px-4 py-10 md:px-8">
-      <PageHeader title="Directory" description={session ? 'Verified members. Open a profile to connect.' : 'Sign in to see full profiles and connect.'} />
+      <PageHeader title="Directory" description="Verified students and alumni. Open a profile to connect." />
+      {!session ? (
+        <EmptyState
+          icon="lock"
+          title="Sign in to see the directory"
+          description="The member directory is only for verified members. Sign in with your college email to continue."
+          action={<Link href="/login?next=/directory" className={buttonVariants()}>Sign in</Link>}
+        />
+      ) : (
+      <>
       <form className="mb-6 flex flex-wrap gap-2">
         <Input name="q" defaultValue={sp.q} placeholder="Name, headline or company" aria-label="Search directory" className="max-w-sm" data-testid="directory-search-input" />
         <Select name="college" defaultValue={college ?? ''} aria-label="College" className="max-w-xs" data-testid="directory-college-select"><option value="">All colleges</option>{(colleges ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
@@ -63,6 +75,8 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
         {page > 1 ? <Link href={qs(page - 1)} className="text-label-md text-secondary" data-testid="directory-prev">← Previous</Link> : <span />}
         {all.length > PAGE_SIZE && <Link href={qs(page + 1)} className="text-label-md text-secondary" data-testid="directory-next">Next →</Link>}
       </nav>
+      </>
+      )}
     </div>
   );
 }

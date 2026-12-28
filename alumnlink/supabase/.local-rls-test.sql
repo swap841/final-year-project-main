@@ -46,4 +46,7 @@ select set_config('request.jwt.claim.sub', '', false);
 set role anon;
 select 'anon stats' as check, public_stats();
 select 'anon jobs visible' as check, count(*) from jobs;              -- 0 (PENDING)
-select 'anon directory' as check, count(*) from directory_search(null, null, 20, 0);
+do $$ begin
+  begin perform * from directory_search(null, null, 20, 0); raise exception 'FAIL: anon directory allowed';
+  exception when insufficient_privilege then raise notice 'OK: anon directory blocked (012)'; end;
+end $$;
