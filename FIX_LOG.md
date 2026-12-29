@@ -228,3 +228,74 @@ npm run lint        # PASS (0 warnings)
 npm run build       # NOT verified here (1.6 GB sandbox RAM — build worker OOM, same before the changes)
 # SQL: local Postgres 15 — stub + 001…017 + seed + tests 012, 013, 014, 016, 017 → all PASS
 ```
+
+---
+
+## Phase 3 — speed (2026-12-29)
+
+Branch `fix/phase-3-speed` (on top of `fix/phase-2-security`), one commit per fix.
+
+### Middleware: skip the session on public pages, getClaims, role cache 60 s
+- **Files:** `alumnlink/src/middleware.ts`, `alumnlink/src/lib/supabase/middleware.ts`, `alumnlink/src/lib/permissions.ts`.
+- **Problem:** every request (including the landing page) ran `auth.getUser()` (a network call to
+  Supabase Auth), then a `user_roles` query and an `is_verified()` RPC for signed-in pages.
+- **Solution:** a public page (landing, login, directory, jobs, events, invite) returns before
+  `updateSession`. `/api/*` is not skipped (its per-user rate limit needs the user). `updateSession`
+  and `getSession` use `supabase.auth.getClaims()` — the JWT is verified locally against the cached
+  JWKS when the project uses asymmetric signing keys (a server call otherwise, same as `getUser()`).
+  Middleware caches `{roles, verified}` per user for at most 60 s (in-memory, per instance, oldest
+  evicted at the cap). A revoked role can survive 60 s in that gate only — `requireRole()` and RLS
+  still read the database.
+- **Owner:** enable **asymmetric JWT signing keys** in Supabase (Project Settings → JWT Keys) for
+  `getClaims` to be local. With symmetric keys it still works, it just calls the Auth server.
+
+### Pagination in SQL — inbox, admin user lists, feed
+- **Files:** `supabase/migrations/018_pagination_rpcs.sql` (+ rollback, `supabase/tests/018_…`),
+  `src/app/(app)/messages/page.tsx`, `src/lib/actions/user-management.ts`,
+  `src/app/(app)/{college-admin,university-admin,super-admin}/users/page.tsx`,
+  `src/app/(app)/feed/page.tsx`.
+- **Inbox:** `my_conversations(p_limit default 20, p_offset default 0)` + `my_conversations_count()` +
+  the existing `Pagination` component.
+- **Admin users:** `admin_users_page(p_colleges, p_roles, p_limit, p_offset)` + `admin_users_count()`
+  (distinct user ids, role filter in SQL, service_role only). The three actions return
+  `{ users, total, page }`; the filter chips come from the fixed role list instead of the current page.
+- **Feed:** cursor pagination on `(created_at, id)` — `?before=<created_at>_<id>` — instead of
+  `?limit=limit+20` which re-fetched every post from offset 0. "← Newest" link returns to the top.
+- **Directory:** already paged in SQL (`directory_search(…, lim, off)`) — no change.
+- **Tests:** local Postgres 15 — 018 test PASSES (paging, order kept across pages, the admin RPC is
+  refused for an authenticated caller).
+
+### explain analyze on seeded data (2,000 users / 20,000 posts / 100,000 messages)
+- **Doc:** `alumnlink/docs/PERF_BASELINE.md`.
+- **Result:** every hot query < 10 ms; the indexes from 001 + 013 cover all of them.
+  **No new index was added** (nothing justified one). Slowest: the RLS-filtered feed at 8.7 ms.
+
+### Public data caching + the CSP nonce check
+- **Files:** `src/app/(public)/page.tsx`, `src/lib/csp.ts`.
+- **Testimonial** is now cached 60 s with `unstable_cache` (it was a service-role query per render);
+  the stats were already cached.
+- **Check result:** the per-request CSP nonce is on the request header, so Next.js renders those pages
+  dynamically — `export const revalidate = 60` does not become an ISR cache today. Keeping the nonce
+  is a security choice; the nonce-less CSP variant (`script-src 'unsafe-inline'`) is added but NOT
+  enabled — the owner can opt in (see the note in `lib/csp.ts`).
+
+### Vercel region
+- **File:** `alumnlink/vercel.json` → `"regions": ["bom1"]` (Mumbai), so functions run next to a Mumbai
+  Supabase project. **Change it if the project is in another region** (Supabase → Project Settings →
+  General → Region).
+
+### Loading skeletons + an error boundary that keeps the app shell
+- **Files:** 10 new `loading.tsx` (dashboard, mentorship, connections, profile/[id], jobs/mine, the
+  three admin user lists, the verification queue, college-admin donations) and `src/app/(app)/error.tsx`.
+- 15 of 50 routes now have a skeleton; a failing (app) page keeps the sidebar and offers a retry.
+
+### Verification summary (Phase 3)
+
+```bash
+cd alumnlink
+npm run typecheck   # PASS
+npm run lint        # PASS (0 warnings)
+npm run build       # NOT verified here (1.6 GB sandbox RAM — build worker OOM, same before the changes)
+# SQL: local Postgres 15 — stub + 001…018 + seed + tests 012, 013, 014, 016, 017, 018 → all PASS
+# EXPLAIN ANALYZE on 2,000 users / 20,000 posts / 100,000 messages → docs/PERF_BASELINE.md
+```
