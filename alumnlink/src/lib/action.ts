@@ -20,7 +20,7 @@ export async function safeAction<T>(fn: () => Promise<T>): Promise<ActionResult<
     if (err instanceof ZodError) return { ok: false, error: err.issues[0]?.message ?? 'Invalid input' };
     if (err instanceof PermissionError) return { ok: false, error: err.message };
     if (err instanceof Error && err.message.startsWith('USER:')) return { ok: false, error: err.message.slice(5) };
-    console.error('[action]', err instanceof Error ? err.message : 'unknown error');
+    console.error('[action]', err instanceof Error ? err.message : JSON.stringify(err));
     return { ok: false, error: 'Something went wrong. Please try again.' };
   }
 }

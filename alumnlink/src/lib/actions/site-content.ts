@@ -11,7 +11,7 @@
  * SIZE: small
  */
 import { revalidatePath } from 'next/cache';
-import { safeAction } from '@/lib/action';
+import { safeAction, userError } from '@/lib/action';
 import { requireRole } from '@/lib/permissions';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { legalPageSchema } from '@/lib/validators';
@@ -27,7 +27,11 @@ export async function saveLegalPage(input: unknown) {
       { key: legalSettingKey(v.key), value: { title: v.title, body: v.body }, updated_by: s.userId, updated_at: new Date().toISOString() },
       { onConflict: 'key' },
     );
-    if (error) throw error;
+    if (error) {
+      // Show the real database message to the super admin (this page is admin-only) and log the code.
+      console.error('[site-content] upsert', error.code, error.message, error.details, error.hint);
+      throw userError(`Could not save the page: ${error.message}`);
+    }
 
     await audit(s.userId, 'settings.legal_page', 'platform_settings', null, { key: v.key });
     revalidatePath(`/${v.key}`);
