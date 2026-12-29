@@ -15,6 +15,7 @@ import { safeAction, userError } from '@/lib/action';
 import { requireRole, collegeIdsFor } from '@/lib/permissions';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { audit } from '@/lib/audit';
+import { rolesInScope } from '@/lib/user-scope';
 import { PAGE_SIZE } from '@/lib/constants';
 import type { UserRole } from '@/types/database';
 
@@ -157,18 +158,10 @@ export async function deleteUser(input: unknown) {
     if (!targetRoles?.length) throw userError('User has no active roles.');
 
     if (!me.roleNames.includes('SUPER_ADMIN')) {
-      const myCollegeIds = new Set(collegeIdsFor(me));
-      const myUnivIds = new Set(me.roles.filter((r) => r.role === 'UNIV_ADMIN' && r.institution_id).map((r) => r.institution_id as string));
       // Phase 2 (AUD-02): the caller must cover EVERY active role of the target, not just one college.
-      // Before this, a COLLEGE_ADMIN could delete a user who also held a role in another college,
-      // which cascaded their roles and profile rows out of that other college.
-      const inScope = (r: { role: string; college_id: string | null; institution_id: string | null }): boolean => {
-        if (r.role === 'SUPER_ADMIN') return false;
-        if (r.college_id) return myCollegeIds.has(r.college_id) || (r.institution_id != null && myUnivIds.has(r.institution_id));
-        if (r.institution_id) return myUnivIds.has(r.institution_id);
-        return false;
-      };
-      if (!targetRoles.every(inScope)) {
+      // The rule is a pure function in lib/user-scope.ts so it can be unit-tested.
+      const universityIds = me.roles.filter((r) => r.role === 'UNIV_ADMIN' && r.institution_id).map((r) => r.institution_id as string);
+      if (!rolesInScope(targetRoles, { collegeIds: collegeIdsFor(me), universityIds })) {
         throw userError('This user also has a role outside your college or university. Ask a super admin to delete the account.');
       }
     }

@@ -337,3 +337,49 @@ migration plan, no new abstraction.
 | `docs/AWS_MIGRATION.md` | not written — no AWS plan for a college project; the 5-line "if you ever outgrow this" in ARCHITECTURE.md is enough |
 | put cache / storage / email / jobs behind new interfaces | not added — the rate limiter already has a store interface (Phase 2); email is one module (`lib/mailer.ts`), payments one folder (`lib/payments/`); there are no jobs. New interfaces would be abstraction without a second implementation |
 | ECS Fargate, ElastiCache, k6, Sentry | not built — no budget, no need at 2,000 students |
+
+---
+
+## Phase 5 — proof (trimmed, 2026-12-29)
+
+Branch `fix/phase-5-proof` (on top of `fix/phase-4-portable`).
+
+**Scope cut with the owner:** unit tests + a runbook only. No k6 load test (no staging project, no
+budget), no Sentry. The SQL tests (012, 013, 014, 016, 017, 018) are the RLS proof and already run in CI.
+
+### Unit tests (node:test — no new dependency)
+- **Files:** `alumnlink/tests/unit/*.test.ts` (7 files, 32 tests), `alumnlink/tsconfig.test.json`,
+  `alumnlink/tests/unit/alias.cjs`, `package.json` script `test:unit`, CI step "Unit tests".
+- **How it runs:** `npm run test:unit` → `tsc -p tsconfig.test.json` compiles the tests (and the modules
+  they import) to `.test-build/` → `node --require tests/unit/alias.cjs --test .test-build/tests/unit/*.test.js`.
+  The alias hook is 10 lines: tsc does not rewrite the `@/…` path alias.
+- **What is covered:** `url-safety` (SSRF, javascript:/data: links, credentials), `validators` (the zod
+  schemas every action uses — strict mode, coerce, url, phone), `sanitize` (control/zero-width chars,
+  clamp), `csp` (nonce CSP + the nonce-less variant), `rate-limit` (memory store: N hits then 429,
+  keys independent, durable:true falls back to memory), `user-scope` (the AUD-02 delete rule) and
+  `feed-cursor` (the Phase 3 cursor).
+- **Two small extractions so the rules are testable:** `src/lib/user-scope.ts` (`rolesInScope`, used by
+  `deleteUser`) and `src/lib/feed-cursor.ts` (`parseFeedCursor` / `feedCursorFor` / `feedCursorFilter`,
+  used by the feed page). Behaviour unchanged.
+- **Result:** 32/32 pass locally (Node 20). CI runs the same command on Node 22.
+
+### docs/DEMO_DAY_RUNBOOK.md
+- One page: the day-before checklist, the 5-minute smoke path, an "if something breaks" table (bad
+  deploy → Vercel promote previous; bad migration → the rollback script; 429 → raise `RATE_LIMIT_*`;
+  MFA lockout → docs/MFA.md), and the Supabase backup-restore steps.
+
+### Not done (on purpose)
+| Brief item | Decision |
+|---|---|
+| k6 load test at 50/200/500/2000 virtual users | not built — needs a seeded staging project and budget; the query baseline (`docs/PERF_BASELINE.md`) is the evidence instead |
+| Sentry | not added — optional, free tier; the owner can add it in 10 minutes |
+| payment-settlement unit test | `settleDonation` needs the Supabase admin client + notify/mailer; it is covered by the idempotent SQL update and the webhook code, not by a unit test (would need module mocking — not worth it) |
+
+### Verification (Phase 5)
+```bash
+cd alumnlink
+npm run typecheck   # PASS
+npm run lint        # PASS
+npm run test:unit   # 32 pass, 0 fail
+npm run build       # NOT verified here (1.6 GB sandbox RAM) — CI runs it
+```

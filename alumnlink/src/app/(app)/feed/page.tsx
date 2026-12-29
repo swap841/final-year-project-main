@@ -16,6 +16,7 @@ import { EmptyState, PageHeader } from '@/components/ui/display';
 import { Composer } from '@/components/feed/Composer';
 import { FeedList, type FeedPost } from '@/components/feed/FeedList';
 import { cn } from '@/lib/utils';
+import { feedCursorFilter, feedCursorFor, parseFeedCursor } from '@/lib/feed-cursor';
 
 type Row = Omit<FeedPost, 'likes' | 'comments' | 'liked' | 'image_url' | 'college'> & { image_path: string | null; college_id: string; post_likes: { count: number }[]; post_comments: { count: number }[] };
 const STEP = 20;
@@ -39,14 +40,10 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
   // Phase 3: cursor pagination — ?before=<created_at>_<id> of the last post on the previous page.
   // (created_at, id) is the cursor so posts that share a timestamp are not skipped. The old ?limit=
   // link re-fetched every post from offset 0 on each click.
-  const rawBefore = sp.before ?? '';
-  const sep = rawBefore.lastIndexOf('_');
-  const beforeAt = sep > 0 ? rawBefore.slice(0, sep) : '';
-  const beforeId = sep > 0 ? rawBefore.slice(sep + 1) : '';
-  const cursor = beforeAt && !Number.isNaN(Date.parse(beforeAt)) && /^[0-9a-f-]{36}$/.test(beforeId) ? { at: beforeAt, id: beforeId } : null;
+  const cursor = parseFeedCursor(sp.before);
   let postsQuery = supabase.from('posts').select('id, body, image_path, college_id, created_at, author_id, author:users!posts_author_id_fkey(id, name, headline, photo_url), post_likes(count), post_comments(count)')
     .in('college_id', scopeIds).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(STEP + 1);
-  if (cursor) postsQuery = postsQuery.or(`created_at.lt.${cursor.at},and(created_at.eq.${cursor.at},id.lt.${cursor.id})`);
+  if (cursor) postsQuery = postsQuery.or(feedCursorFilter(cursor));
   const [{ data: colleges }, { data: me }, { data: rows }] = await Promise.all([
     supabase.from('institutions').select('id, name').in('id', viewIds).order('name'),
     supabase.from('users').select('name, photo_url').eq('id', s.userId).maybeSingle(),
@@ -57,8 +54,7 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
   const list = (rows ?? []) as unknown as Row[];
   const hasMore = list.length > STEP;
   const shown = list.slice(0, STEP);
-  const lastShown = shown[shown.length - 1];
-  const nextBefore = lastShown ? `${lastShown.created_at}_${lastShown.id}` : null;
+  const nextBefore = feedCursorFor(shown[shown.length - 1]);
   const { data: mine } = shown.length ? await supabase.from('post_likes').select('post_id').eq('user_id', s.userId).in('post_id', shown.map((p) => p.id)) : { data: [] };
   const liked = new Set((mine ?? []).map((l: { post_id: string }) => l.post_id));
   const posts: FeedPost[] = shown.map(({ post_likes, post_comments, image_path, college_id, ...p }) => ({

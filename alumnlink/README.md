@@ -18,6 +18,7 @@ Run the SQL in `supabase/migrations/001…005` (Supabase SQL editor, in order), 
 | `yarn build` / `yarn start` | Production build / start (respects `$PORT`) |
 | `yarn lint` | ESLint (next/core-web-vitals + TS, no `any`, no `dangerouslySetInnerHTML`) |
 | `yarn typecheck` | `tsc --noEmit` |
+| `npm run test:unit` | Unit tests (node:test) — compiles `tests/unit` with `tsc -p tsconfig.test.json` then runs node's test runner |
 | `node scripts/gen-file-map.mjs` | Regenerate `docs/FILE_MAP.md` from file headers |
 
 The app builds with an empty `.env.local`; missing keys produce clear runtime errors and unconfigured gateways/push/email are simply hidden or skipped.
@@ -40,4 +41,4 @@ The image is built from Next.js `output: 'standalone'` (see `Dockerfile`). `NEXT
 baked in at build time; every secret is read at run time from the environment.
 
 ## Docs
-`docs/ARCHITECTURE.md` (how the app works — plain language) · `docs/MANUAL_STEPS.md` (owner click-paths) · `docs/ROUTES.md` · `docs/CONTROL_FLOW.md` · `docs/FILE_MAP.md` · `docs/DECISIONS.md` · `docs/DESIGN_MAP.md` · `docs/MFA.md` · `docs/PERF_BASELINE.md` · `docs/BULK_ONBOARDING_PROPOSAL.md` · `PROGRESS.md`
+`docs/ARCHITECTURE.md` (how the app works — plain language) · `docs/MANUAL_STEPS.md` (owner click-paths) · `docs/ROUTES.md` · `docs/CONTROL_FLOW.md` · `docs/FILE_MAP.md` · `docs/DECISIONS.md` · `docs/DESIGN_MAP.md` · `docs/MFA.md` · `docs/PERF_BASELINE.md` · `docs/DEMO_DAY_RUNBOOK.md` · `docs/BULK_ONBOARDING_PROPOSAL.md` · `PROGRESS.md`
