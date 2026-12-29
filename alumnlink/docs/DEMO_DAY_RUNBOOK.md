@@ -6,7 +6,7 @@ One page. What to check before the demo, what to do when something breaks.
 
 - [ ] `GET /api/health` → `{"ok":true,"db":"up",…}`. If it says `db:"down"`, Supabase is the problem.
 - [ ] Migrations applied on Supabase, in order: the highest number in `supabase/migrations/` is the last
-      one run (currently 018). Check: `select count(*) from supabase_migrations.schema_migrations;`
+      one run (currently 020). Check: `select count(*) from supabase_migrations.schema_migrations;`
       or just run the SQL test files — a missing migration shows up there.
 - [ ] Vercel env: `APP_URL` (exactly the production URL), `NEXT_PUBLIC_SUPABASE_URL`,
       `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`; optionally Razorpay, SMTP, FCM,

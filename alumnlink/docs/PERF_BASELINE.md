@@ -1,6 +1,6 @@
 # Query baseline — Phase 3 (seeded data, local Postgres 15)
 
-Seeded into a local Postgres 15 (same migrations 001–018 + the Supabase stub):
+Seeded into a local Postgres 15 (same migrations 001–020 + the Supabase stub):
 **2,000 users, 20,000 posts, 20,000 likes, 10,000 comments, 1,000 conversations, 100,000 messages,
 5,000 notifications**, then `ANALYZE`.
 

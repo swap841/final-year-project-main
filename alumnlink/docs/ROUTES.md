@@ -25,7 +25,7 @@ Gating is enforced twice: `src/middleware.ts` (ROLE_GATES + verification redirec
 
 ## Sidebar per role (`src/lib/constants.ts → ROLE_NAV`)
 Items from all held roles are merged (priority order), then Notifications + Settings.
-- **SUPER_ADMIN:** Platform stats, Universities, Invite admins, Payment gateways
+- **SUPER_ADMIN:** Platform stats, Universities, Colleges, Add staff, All users, Payment gateways, Site content
 - **UNIV_ADMIN:** Overview, Colleges, Invite admins
 - **COLLEGE_ADMIN:** Overview, Departments, Staff, Invite staff, Verifications, Job approvals, Event approvals, Donations, Create event
 - **FACULTY:** Verifications, Students, Alumni, Create event, Directory, Connections, Messages, Jobs, Events
