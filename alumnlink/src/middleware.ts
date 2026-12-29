@@ -38,7 +38,7 @@ export async function middleware(req: NextRequest) {
   reqHeaders.set('Content-Security-Policy', csp);
 
   if (path.startsWith('/auth/callback')) {
-    const rl = rateLimit(`auth:${ip}`, LIMITS.authCallback.limit, LIMITS.authCallback.windowMs);
+    const rl = await rateLimit(`auth:${ip}`, LIMITS.authCallback.limit, LIMITS.authCallback.windowMs, { durable: true });
     if (!rl.ok) return tooManyRequests(rl.retryAfter);
   } else if (req.method === 'GET' && req.nextUrl.searchParams.has('code') && !path.startsWith('/api/')) {
     // Supabase falls back to the Site URL when redirectTo is not allow-listed; finish the sign-in anyway.
@@ -60,8 +60,8 @@ export async function middleware(req: NextRequest) {
   // high, configurable ceiling otherwise. One college NAT IP must not block 500 signed-in students.
   if (path.startsWith('/api/')) {
     const rl = user
-      ? rateLimit(`api:user:${user.id}`, LIMITS.apiUser.limit, LIMITS.apiUser.windowMs)
-      : rateLimit(`api:ip:${ip}`, LIMITS.apiIp.limit, LIMITS.apiIp.windowMs);
+      ? await rateLimit(`api:user:${user.id}`, LIMITS.apiUser.limit, LIMITS.apiUser.windowMs)
+      : await rateLimit(`api:ip:${ip}`, LIMITS.apiIp.limit, LIMITS.apiIp.windowMs);
     if (!rl.ok) return tooManyRequests(rl.retryAfter);
   }
 

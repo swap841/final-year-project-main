@@ -18,7 +18,7 @@ export async function POST(req: Request) {
   try {
     assertSameOrigin(req);
     const s = await requireUser();
-    const rl = rateLimit(`fcm:${s.userId}`, LIMITS.fcm.limit, LIMITS.fcm.windowMs);
+    const rl = await rateLimit(`fcm:${s.userId}`, LIMITS.fcm.limit, LIMITS.fcm.windowMs, { durable: true });
     if (!rl.ok) return tooManyRequests(rl.retryAfter);
     const v = fcmRegisterSchema.parse(await req.json());
     const supabase = await createClient();

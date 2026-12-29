@@ -67,7 +67,7 @@ export async function startConversation(otherId: unknown) {
 export async function sendMessage(input: unknown) {
   return safeAction(async () => {
     const s = await requireUser();
-    const rl = rateLimit(`msg:${s.userId}`, LIMITS.messages.limit, LIMITS.messages.windowMs);
+    const rl = await rateLimit(`msg:${s.userId}`, LIMITS.messages.limit, LIMITS.messages.windowMs, { durable: true });
     if (!rl.ok) throw userError(`You're sending messages too fast. Try again in ${rl.retryAfter}s.`);
     const v = messageSchema.parse(input);
     const supabase = await createClient();

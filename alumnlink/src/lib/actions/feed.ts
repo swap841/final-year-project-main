@@ -37,7 +37,7 @@ export async function createPost(input: unknown) {
   return safeAction(async () => {
     const s = await requireUser();
     requireVerified(s);
-    const rl = rateLimit(`post:${s.userId}`, 10, 600_000);
+    const rl = await rateLimit(`post:${s.userId}`, 10, 600_000, { durable: true });
     if (!rl.ok) throw userError(`You're posting too often. Try again in ${rl.retryAfter}s.`);
     const v = postSchema.parse(input);
     if (v.imagePath && !v.imagePath.startsWith(`${s.userId}/`)) throw userError('Invalid photo.');
@@ -97,7 +97,7 @@ export async function addComment(input: unknown) {
   return safeAction(async () => {
     const s = await requireUser();
     requireVerified(s);
-    const rl = rateLimit(`comment:${s.userId}`, 30, 60_000);
+    const rl = await rateLimit(`comment:${s.userId}`, 30, 60_000, { durable: true });
     if (!rl.ok) throw userError(`You're commenting too fast. Try again in ${rl.retryAfter}s.`);
     const v = commentSchema.parse(input);
     const supabase = await createClient();

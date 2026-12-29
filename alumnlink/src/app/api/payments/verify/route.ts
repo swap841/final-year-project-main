@@ -20,7 +20,7 @@ export async function POST(req: Request) {
   try {
     assertSameOrigin(req);
     const s = await requireUser();
-    const rl = rateLimit(`payv:${s.userId}`, LIMITS.payments.limit, LIMITS.payments.windowMs);
+    const rl = await rateLimit(`payv:${s.userId}`, LIMITS.payments.limit, LIMITS.payments.windowMs, { durable: true });
     if (!rl.ok) return tooManyRequests(rl.retryAfter);
     const v = razorpayVerifySchema.parse(await req.json());
     if (!razorpayAdapter.verifyClientPayment?.({ orderId: v.razorpay_order_id, paymentId: v.razorpay_payment_id, signature: v.razorpay_signature })) throw new PermissionError('Payment signature mismatch.', 400);
