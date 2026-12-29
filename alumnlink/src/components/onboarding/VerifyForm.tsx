@@ -80,7 +80,7 @@ export function VerifyForm({ userId, role, defaultName, correctionNote }: { user
       {step === 2 && (
         <div className="space-y-4">
           <p className="text-body-md text-on-surface-variant">Upload your college ID card{role === 'ALUMNI' ? ' or degree certificate' : ''}. It is stored privately and only reviewers of your college can see it.</p>
-          <FileUpload bucket="verification-docs" userId={userId} accept={['image/jpeg', 'image/png', 'image/webp', 'application/pdf']} maxMb={8} label="Choose JPG, PNG or PDF (max 8 MB)" onUploaded={setIdPath} testId="verify-id-upload" />
+          <FileUpload bucket="verification-docs" userId={userId} accept={['image/jpeg', 'image/png', 'image/webp', 'application/pdf']} maxMb={5} label="Choose JPG, PNG or PDF (image max 5 MB, PDF max 2 MB)" onUploaded={setIdPath} testId="verify-id-upload" />
           <div className="flex justify-between"><Button variant="ghost" onClick={() => setStep(1)}>Back</Button><Button disabled={!idPath} onClick={() => setStep(3)} data-testid="verify-next-2">Next</Button></div>
         </div>
       )}

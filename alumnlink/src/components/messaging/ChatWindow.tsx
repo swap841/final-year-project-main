@@ -1,7 +1,8 @@
 'use client';
 /**
  * FILE: src/components/messaging/ChatWindow.tsx
- * PURPOSE: Realtime 1:1 chat — initial messages from server, live INSERT/DELETE via Supabase Realtime, optimistic send with dedupe by id, delete own message.
+ * PURPOSE: Realtime 1:1 chat — initial messages from server, live INSERT/DELETE via Supabase Realtime (5 s polling
+ *          fallback when the socket is refused), optimistic send with dedupe by id, delete own message.
  * TYPE: component
  * CALLED BY: app/(app)/messages/[conversationId]/page.tsx
  * CALLS: hooks/useRealtime (messages filter conversation_id), lib/actions/social → sendMessage/deleteMessage/markConversationRead, lib/sanitize, components/messaging/LinkifiedText, components/ui/modal → ConfirmDialog
@@ -9,10 +10,12 @@
  * CONTROL FLOW: type → sanitize → optimistic temp msg → sendMessage (insert, RLS is_conv_member) → replace temp by real row
  *               → other side: realtime INSERT → append if id unseen → markConversationRead
  *               → delete → confirm → deleteMessage (sender only) → realtime DELETE removes it for the other side
+ *               → socket refused → poll messages newer than the newest one every 5 s
  * SIZE: medium
  */
 import { useEffect, useRef, useState } from 'react';
 import { useRealtime } from '@/hooks/useRealtime';
+import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/hooks/useToast';
 import { deleteMessage, markConversationRead, sendMessage } from '@/lib/actions/social';
 import { sanitizeText } from '@/lib/sanitize';
@@ -31,7 +34,9 @@ export function ChatWindow({ conversationId, meId, initial }: { conversationId: 
   const [text, setText] = useState('');
   const [deleting, setDeleting] = useState<Msg | null>(null);
   const [busy, setBusy] = useState(false);
+  const [polling, setPolling] = useState(false);
   const end = useRef<HTMLDivElement>(null);
+  const newest = useRef(initial.length ? initial[initial.length - 1].created_at : new Date(0).toISOString());
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });
@@ -49,7 +54,31 @@ export function ChatWindow({ conversationId, meId, initial }: { conversationId: 
     if (meta.eventType !== 'INSERT') return;
     setMsgs((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
     if (m.sender_id !== meId) markConversationRead(conversationId);
-  });
+  }, () => setPolling(true));
+
+  // Track the newest real message so the poll asks only for what is new.
+  useEffect(() => {
+    const last = msgs[msgs.length - 1];
+    if (last && !last.pending && last.created_at > newest.current) newest.current = last.created_at;
+  }, [msgs]);
+
+  // Phase 1: Realtime refused (offline, proxy, quota) → poll for messages newer than the newest one.
+  useEffect(() => {
+    if (!polling) return;
+    const supabase = createClient();
+    const t = setInterval(async () => {
+      if (document.visibilityState !== 'visible') return;
+      const { data } = await supabase.from('messages').select('*').eq('conversation_id', conversationId)
+        .gt('created_at', newest.current).order('created_at', { ascending: true });
+      if (!data?.length) return;
+      setMsgs((prev) => {
+        const seen = new Set(prev.map((x) => x.id));
+        return [...prev, ...(data as Message[]).filter((m) => !seen.has(m.id))];
+      });
+      markConversationRead(conversationId);
+    }, 5_000);
+    return () => clearInterval(t);
+  }, [polling, conversationId]);
 
   async function send() {
     const body = sanitizeText(text, 4000);

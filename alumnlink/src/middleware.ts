@@ -1,12 +1,13 @@
 /**
  * FILE: src/middleware.ts
- * PURPOSE: Every request — rate limit sensitive paths and /api/* (AL-05), refresh Supabase session, protect private routes, role-gate folders,
- *          send unverified STUDENT/ALUMNI to onboarding.
+ * PURPOSE: Every request — rate limit (per IP for anonymous, per USER for signed-in API traffic), refresh Supabase session, protect private
+ *          routes, role-gate folders, send unverified STUDENT/ALUMNI to onboarding.
  * TYPE: config
  * CALLED BY: Next.js runtime (all matched requests)
  * CALLS: lib/supabase/middleware → updateSession, lib/rate-limit → rateLimit/tooManyRequests, lib/constants → ROLE_GATES/homeForRoles
  * EXPORTS: middleware(req), config.matcher
- * CONTROL FLOW: 0. per-request CSP nonce → 1. rate-limit /api/* per IP → 2. rate-limit /auth/callback → 3. updateSession (refresh cookies) → 4. public? pass → 5. no user? → /login?next=
+ * CONTROL FLOW: 0. per-request CSP nonce → 1. rate-limit /auth/callback per IP → 2. updateSession (refresh cookies)
+ *               → 2b. rate-limit /api/* (per USER id when signed in, else per IP — high, configurable) → 3. public? pass → 4. no user? → /login?next=
  *               → 5. load roles (RLS own) → 6. ROLE_GATES prefix check → 7. no roles → /onboarding/role-select
  *               → 8. member-only & !is_verified() → /onboarding/pending → 9. pass
  * SIZE: medium
@@ -36,11 +37,6 @@ export async function middleware(req: NextRequest) {
   reqHeaders.set('x-nonce', nonce);
   reqHeaders.set('Content-Security-Policy', csp);
 
-  if (path.startsWith('/api/')) {
-    const rl = rateLimit(`api:${ip}`, LIMITS.api.limit, LIMITS.api.windowMs);
-    if (!rl.ok) return tooManyRequests(rl.retryAfter);
-  }
-
   if (path.startsWith('/auth/callback')) {
     const rl = rateLimit(`auth:${ip}`, LIMITS.authCallback.limit, LIMITS.authCallback.windowMs);
     if (!rl.ok) return tooManyRequests(rl.retryAfter);
@@ -59,6 +55,15 @@ export async function middleware(req: NextRequest) {
   }
   const { response, supabase, user } = session;
   response.headers.set('Content-Security-Policy', csp);
+
+  // Phase 1: /api/* is limited AFTER the session is read — by USER id when signed in, by IP with a
+  // high, configurable ceiling otherwise. One college NAT IP must not block 500 signed-in students.
+  if (path.startsWith('/api/')) {
+    const rl = user
+      ? rateLimit(`api:user:${user.id}`, LIMITS.apiUser.limit, LIMITS.apiUser.windowMs)
+      : rateLimit(`api:ip:${ip}`, LIMITS.apiIp.limit, LIMITS.apiIp.windowMs);
+    if (!rl.ok) return tooManyRequests(rl.retryAfter);
+  }
 
   if (PUBLIC.some((r) => r.test(path))) return response;
 
