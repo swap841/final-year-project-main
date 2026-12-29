@@ -28,7 +28,9 @@ const schema = z.object({
   phone: z.string().trim().regex(/^[6-9]\d{9}$/, 'Enter a 10-digit Indian mobile number'),
   company: z.string().max(120).optional(), designation: z.string().max(120).optional(),
 });
-type Values = z.infer<typeof schema>;
+// zod 4: z.coerce.number() has an `unknown` input type, so the form is typed by the schema INPUT
+// (the strings the inputs hold) rather than by the parsed output.
+type Values = z.input<typeof schema>;
 
 export function VerifyForm({ userId, role, defaultName, correctionNote }: { userId: string; role: 'STUDENT' | 'ALUMNI'; defaultName: string; correctionNote?: string | null }) {
   const router = useRouter();
