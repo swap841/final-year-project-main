@@ -210,13 +210,21 @@ export async function deleteUser(input: unknown) {
 
     if (!targetRoles?.length) throw userError('User has no active roles.');
 
-    const targetCollegeIds = [...new Set(targetRoles.map((r) => r.college_id).filter((c): c is string => !!c))];
-
     if (!me.roleNames.includes('SUPER_ADMIN')) {
-      const myCollegeIds = collegeIdsFor(me);
-      const hasAccess = targetCollegeIds.some((cid) => myCollegeIds.includes(cid)) ||
-        targetRoles.some((r) => r.role === 'UNIV_ADMIN' && me.roleNames.includes('UNIV_ADMIN') && me.roles.some((mr) => mr.role === 'UNIV_ADMIN' && mr.institution_id === r.institution_id));
-      if (!hasAccess) throw userError('Not allowed to delete this user.');
+      const myCollegeIds = new Set(collegeIdsFor(me));
+      const myUnivIds = new Set(me.roles.filter((r) => r.role === 'UNIV_ADMIN' && r.institution_id).map((r) => r.institution_id as string));
+      // Phase 2 (AUD-02): the caller must cover EVERY active role of the target, not just one college.
+      // Before this, a COLLEGE_ADMIN could delete a user who also held a role in another college,
+      // which cascaded their roles and profile rows out of that other college.
+      const inScope = (r: { role: string; college_id: string | null; institution_id: string | null }): boolean => {
+        if (r.role === 'SUPER_ADMIN') return false;
+        if (r.college_id) return myCollegeIds.has(r.college_id) || (r.institution_id != null && myUnivIds.has(r.institution_id));
+        if (r.institution_id) return myUnivIds.has(r.institution_id);
+        return false;
+      };
+      if (!targetRoles.every(inScope)) {
+        throw userError('This user also has a role outside your college or university. Ask a super admin to delete the account.');
+      }
     }
 
     if (targetRoles.some((r) => r.role === 'SUPER_ADMIN')) {
