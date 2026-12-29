@@ -14,7 +14,7 @@ One page. What to check before the demo, what to do when something breaks.
 - [ ] Sign in with the demo account: dashboard loads, feed shows posts, a message sends.
 - [ ] One student account is verified; one faculty account sees the verification queue.
 - [ ] If MFA is on (`platform_settings.mfa_enforcement = true`): the admin has an authenticator app
-      enrolled and the recovery path from `docs/MFA.md` is known.
+      enrolled and the recovery path from `docs/SETUP.md` (section 12) is known.
 - [ ] Optional: push notification works (the bell prompt → allow → a test notification arrives).
 
 ## 2. The 5-minute smoke path (run it on the morning of the demo)
@@ -36,7 +36,7 @@ One page. What to check before the demo, what to do when something breaks.
 | A migration broke the database | which migration | run its rollback from `supabase/rollbacks/NNN_*_rollback.sql` |
 | `/api/health` returns 503 `db:"down"` | Supabase status page / project | wait, or restore from a backup (below) |
 | Everyone gets 429 "Too many requests" | `RATE_LIMIT_*` env, the shared college IP | raise `RATE_LIMIT_API_IP_PER_MIN` (default 600), redeploy |
-| Admin locked out of MFA | `docs/MFA.md` → recovery | remove the factor (`delete from auth.mfa_factors where user_id = …`) or set `mfa_enforcement` false |
+| Admin locked out of MFA | `docs/SETUP.md` → Two-factor authentication → recovery | remove the factor (`delete from auth.mfa_factors where user_id = …`) or set `mfa_enforcement` false |
 | Payments fail | Razorpay dashboard → the order; Vercel logs for `webhook.*` | check `RAZORPAY_WEBHOOK_SECRET`; a failed webhook returns 500 and Razorpay retries it |
 | Emails not arriving | `SMTP_*` env | Gmail needs an app password + 2-Step Verification; invites still work — copy the link |
 | Push not arriving | browser permission, service worker | allow notifications again; the bell falls back to polling every 20 s |

@@ -525,3 +525,26 @@ no word forms, one phrase only, no ranking, no suggestions, and `%term%` cannot 
 - `docs/ROUTES.md` — the SUPER_ADMIN sidebar line now lists All users and Site content.
 - `docs/FILE_MAP.md` regenerated (`node scripts/gen-file-map.mjs`) — 239 files, includes the files added
   after Phase 5 (SearchBox, NavbarAuth, legal pages, MFA, site content, migration 020 …).
+
+---
+
+## Docs consolidation (repo cleanup, docs only)
+
+Final doc set in `alumnlink/docs/` — 8 files:
+
+| File | What |
+|---|---|
+| `SETUP.md` | **new** — owner setup in one place (was MANUAL_STEPS + MFA + BACKUP + STAGING) |
+| `ARCHITECTURE.md` | how the app works (plain language, viva) |
+| `ROUTES.md` | every route and who can open it |
+| `CONTROL_FLOW.md` | each flow: action → file → table/policy → result |
+| `FILE_MAP.md` | generated file map (239 files) |
+| `DEMO_DAY_RUNBOOK.md` | demo checklist + troubleshooting |
+| `PERF_BASELINE.md` | measured query timings |
+| `FIX_LOG.md` | this file (moved from the repo root) |
+
+Deleted: `MANUAL_STEPS.md`, `MFA.md`, `BACKUP.md`, `STAGING.md` (merged into `SETUP.md`),
+`DESIGN_MAP.md` (mapped screens for a Stitch export that never came), `PRD.md` (the original brief),
+`DECISIONS.md` (the build log — superseded by this file and ARCHITECTURE.md).
+The repo root now has only `README.md` (what the project is + **configuration / env vars table** + docs
+index), `package.json` and `alumnlink/`.

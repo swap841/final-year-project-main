@@ -1,6 +1,6 @@
 # AlumnLink — how it works (a plain-language map)
 
-Written for the project report / viva. One page, no jargon.
+Written for the project report / viva. One page, no jargon. Setup steps: `docs/SETUP.md`.
 
 ## The whole app in one picture
 
@@ -62,7 +62,7 @@ lives in a `server-only` file and is only used **after** a `requireRole()` check
 | `src/lib/actions/` | server actions — the "write" operations, one file per area |
 | `src/lib/` | helpers: permissions, validation (zod), rate limit, mail, payments, logging |
 | `src/components/` | UI building blocks (`ui/` = button, input, card…) and feature components |
-| `supabase/migrations/` | 18 numbered SQL files — the database history, applied in order |
+| `supabase/migrations/` | 20 numbered SQL files — the database history, applied in order (tests in `supabase/tests/`, rollbacks in `supabase/rollbacks/`) |
 
 Every source file starts with a header comment (what it does, who calls it, what it calls).
 
