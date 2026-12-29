@@ -6,10 +6,10 @@ Verified alumni / student networking for Indian universities and colleges. Next.
 ```bash
 cd alumnlink
 yarn install
-cp .env.example .env.local   # fill values — see docs/MANUAL_STEPS.md
+cp .env.example .env.local   # fill values — see ../README.md (Configuration) and docs/SETUP.md
 yarn dev                     # http://localhost:3000
 ```
-Run every file in `supabase/migrations/` in order (001 … 020) in the Supabase SQL editor, optionally `supabase/seed.sql`, then insert your first SUPER_ADMIN invite (docs/MANUAL_STEPS.md step 6). Each migration has a rollback in `supabase/rollbacks/` and a SQL test in `supabase/tests/`.
+Run every file in `supabase/migrations/` in order (001 … 020) in the Supabase SQL editor, optionally `supabase/seed.sql`, then insert your first SUPER_ADMIN invite (docs/SETUP.md step 6). Each migration has a rollback in `supabase/rollbacks/` and a SQL test in `supabase/tests/`.
 
 ## Scripts
 | Script | What it does |
@@ -41,4 +41,4 @@ The image is built from Next.js `output: 'standalone'` (see `Dockerfile`). `NEXT
 baked in at build time; every secret is read at run time from the environment.
 
 ## Docs
-`docs/ARCHITECTURE.md` (how the app works — plain language) · `docs/MANUAL_STEPS.md` (owner click-paths) · `docs/ROUTES.md` · `docs/CONTROL_FLOW.md` · `docs/FILE_MAP.md` · `docs/DECISIONS.md` · `docs/DESIGN_MAP.md` · `docs/MFA.md` · `docs/PERF_BASELINE.md` · `docs/DEMO_DAY_RUNBOOK.md` · `docs/BACKUP.md` · `docs/STAGING.md` · `docs/PRD.md` (original brief, historical) · the repo root `FIX_LOG.md` (every fix, phase by phase)
+`docs/SETUP.md` (owner setup + config) · `docs/ARCHITECTURE.md` (how the app works) · `docs/ROUTES.md` · `docs/CONTROL_FLOW.md` · `docs/FILE_MAP.md` · `docs/DEMO_DAY_RUNBOOK.md` · `docs/PERF_BASELINE.md` · `docs/FIX_LOG.md` (every fix, phase by phase) · the repo root `../README.md` (configuration)
