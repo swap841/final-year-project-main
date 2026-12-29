@@ -12,6 +12,7 @@ import type { Metadata } from 'next';
 import { Hero } from '@/components/landing/Hero';
 import { CTABanner, HowItWorks, RoleShowcase, Stats, Testimonial, type TestimonialData } from '@/components/landing/Sections';
 import { getPublicStats } from '@/lib/supabase/queries/stats';
+import { unstable_cache } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 export const revalidate = 60;
@@ -22,7 +23,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title, description, openGraph: { title, description, type: 'website', locale: 'en_IN', siteName: 'AlumnLink' }, twitter: { card: 'summary', title, description } };
 }
 
-async function getTestimonial(): Promise<TestimonialData | null> {
+// Phase 3: cached 60 s like the stats — this was a service-role query on every landing render.
+const getTestimonial = unstable_cache(async (): Promise<TestimonialData | null> => {
   try {
     const { data } = await createAdminClient().from('platform_settings').select('value').eq('key', 'landing_testimonial').maybeSingle();
     const v = data?.value as Partial<TestimonialData> | undefined;
@@ -30,7 +32,7 @@ async function getTestimonial(): Promise<TestimonialData | null> {
   } catch {
     return null;
   }
-}
+}, ['landing_testimonial'], { revalidate: 60 });
 
 export default async function LandingPage() {
   const [stats, testimonial] = await Promise.all([getPublicStats(), getTestimonial()]);
