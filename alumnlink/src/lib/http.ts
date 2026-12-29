@@ -23,14 +23,18 @@ export function assertSameOrigin(req: Request): void {
   if (!origin) throw new PermissionError('Cross-origin request blocked.');
   let originHost = '';
   try { originHost = new URL(origin).host; } catch { throw new PermissionError('Cross-origin request blocked.'); }
-  // Behind a proxy (Render / preview worker) Host and Origin are rewritten to an
-  // internal host while x-forwarded-host keeps the public one, so accept any of
-  // the configured public host, the forwarded host, or the request's own Host.
-  // Browsers cannot forge Origin, so a foreign origin still fails this check.
-  const forwarded = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
-  const host = req.headers.get('host');
-  const allowed = [new URL(resolveAppUrl(req.headers)).host, forwarded, host].filter((v): v is string => Boolean(v));
-  if (!allowed.includes(originHost)) throw new PermissionError('Cross-origin request blocked.');
+  // Phase 2 (AUD-05): accept ONLY the configured app URL (APP_URL, or NEXT_PUBLIC_APP_URL as a
+  // fallback). The old check also accepted x-forwarded-host and the request's own Host, so any host
+  // that merely reached this deployment (a custom domain, a spoofed header) counted as same-origin.
+  // With APP_URL unset (local dev only) we fall back to the request host via resolveAppUrl.
+  const configured = process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL;
+  let allowedHost: string;
+  try {
+    allowedHost = configured ? new URL(configured).host : new URL(resolveAppUrl(req.headers)).host;
+  } catch {
+    throw new PermissionError('Cross-origin request blocked.');
+  }
+  if (originHost !== allowedHost) throw new PermissionError('Cross-origin request blocked.');
 }
 
 export function clientIp(req: Request): string {
