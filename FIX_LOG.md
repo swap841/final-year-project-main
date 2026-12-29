@@ -299,3 +299,41 @@ npm run build       # NOT verified here (1.6 GB sandbox RAM — build worker OOM
 # SQL: local Postgres 15 — stub + 001…018 + seed + tests 012, 013, 014, 016, 017, 018 → all PASS
 # EXPLAIN ANALYZE on 2,000 users / 20,000 posts / 100,000 messages → docs/PERF_BASELINE.md
 ```
+
+---
+
+## Phase 4 — portable, not "AWS" (2026-12-29)
+
+**Scope cut by the owner:** this is a college project, no budget, and it is not moving to AWS. So this
+phase is small: one optional Dockerfile and one plain-language architecture page. No AWS resource, no
+migration plan, no new abstraction.
+
+### Dockerfile + standalone output (optional)
+- **Files:** `alumnlink/Dockerfile`, `alumnlink/.dockerignore`, `alumnlink/next.config.mjs`
+  (`output: 'standalone'`).
+- **What it is:** a 3-stage image (deps → build → run) on `node:22-alpine` that runs
+  `.next/standalone/server.js`. `NEXT_PUBLIC_*` values are build args (they are baked into the browser
+  bundle); every secret is read at run time. `.dockerignore` keeps `node_modules`, `.next` and every
+  `.env*` out of the image.
+- **Not needed for Vercel** — Vercel deploys the same code as before; `output: 'standalone'` is ignored
+  there. The image is just "the same app, runnable anywhere".
+- **Not verified:** `docker build` — there is no Docker in this sandbox. Typecheck + lint pass.
+
+### docs/ARCHITECTURE.md — the app in plain words
+- **File:** `alumnlink/docs/ARCHITECTURE.md`.
+- One page: the five pieces (Next.js, Supabase, FCM, Razorpay, Gmail), the request path, how login
+  works, the three permission layers, where the code lives, the database in a paragraph, what is
+  deliberately NOT here (no Redis by default, no queue, no Kubernetes, no second database), and a
+  five-line "if you ever outgrow this".
+- Written for the report / viva — short sentences, no jargon.
+
+### README
+- Deploy heading corrected to Vercel (it still said Render); added the optional Docker commands; the
+  docs list now points at ARCHITECTURE.md, MFA.md, PERF_BASELINE.md, BULK_ONBOARDING_PROPOSAL.md.
+
+### What was NOT built (and why)
+| Brief item | Decision |
+|---|---|
+| `docs/AWS_MIGRATION.md` | not written — no AWS plan for a college project; the 5-line "if you ever outgrow this" in ARCHITECTURE.md is enough |
+| put cache / storage / email / jobs behind new interfaces | not added — the rate limiter already has a store interface (Phase 2); email is one module (`lib/mailer.ts`), payments one folder (`lib/payments/`); there are no jobs. New interfaces would be abstraction without a second implementation |
+| ECS Fargate, ElastiCache, k6, Sentry | not built — no budget, no need at 2,000 students |

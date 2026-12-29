@@ -1,0 +1,13 @@
+# Keep the image small and make sure no secret is copied into it.
+node_modules
+.next
+.git
+.env
+.env.*
+!.env.example
+npm-debug.log*
+*.tsbuildinfo
+coverage
+tests
+supabase
+docs
