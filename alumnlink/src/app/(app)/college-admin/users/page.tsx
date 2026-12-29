@@ -12,7 +12,7 @@ import { collegeScope } from '@/lib/scope';
 import Link from 'next/link';
 import { Card } from '@/components/ui/card';
 import { EmptyState, PageHeader } from '@/components/ui/display';
-import { Table, Td, Th } from '@/components/ui/table';
+import { Pagination, Table, Td, Th, pageRange } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Avatar } from '@/components/ui/display';
 import { StaffToggle } from '@/components/admin/AdminForms';
@@ -24,18 +24,17 @@ import { listUsersForCollegeAdmin } from '@/lib/actions/user-management';
 
 const ALLOWED_ROLES: UserRole[] = ['FACULTY', 'TPO', 'STUDENT', 'ALUMNI'];
 
-export default async function CollegeUsersPage({ searchParams }: { searchParams: Promise<{ college?: string; role?: string }> }) {
-  const { collegeId, colleges } = await collegeScope(['COLLEGE_ADMIN'], (await searchParams).college);
+export default async function CollegeUsersPage({ searchParams }: { searchParams: Promise<{ college?: string; role?: string; page?: string }> }) {
+  const sp = await searchParams;
+  const { collegeId, colleges } = await collegeScope(['COLLEGE_ADMIN'], sp.college);
   if (!collegeId) return <EmptyState title="No college assigned" />;
 
-  const { role } = await searchParams;
+  const { page } = pageRange(sp.page);
+  const role = sp.role;
   const roleFilter = role ? [role as UserRole] : undefined;
-  const result = await listUsersForCollegeAdmin({ roleFilter, collegeId });
-  const users = result.ok ? result.data : [];
-
-  const allRoles = [...new Set(users.flatMap((u) => u.roles.map((r) => r.role)))]
-    .filter((r) => ALLOWED_ROLES.includes(r))
-    .sort((a, b) => ALLOWED_ROLES.indexOf(a) - ALLOWED_ROLES.indexOf(b));
+  const result = await listUsersForCollegeAdmin({ roleFilter, collegeId, page });
+  const users = result.ok ? result.data.users : [];
+  const total = result.ok ? result.data.total : 0;
 
   return (
     <>
@@ -45,7 +44,7 @@ export default async function CollegeUsersPage({ searchParams }: { searchParams:
           <a href={`/college-admin/users${collegeId ? `?college=${collegeId}` : ''}`} className={`px-3 py-1 rounded-full text-sm ${!role ? 'bg-primary text-on-primary' : 'bg-surface-container-highest'}`}>
             All
           </a>
-          {allRoles.map((r) => (
+          {ALLOWED_ROLES.map((r) => (
             <a
               key={r}
               href={`/college-admin/users?role=${r}${collegeId ? `&college=${collegeId}` : ''}`}
@@ -113,6 +112,7 @@ export default async function CollegeUsersPage({ searchParams }: { searchParams:
           </tbody>
         </Table>
       )}
+      <Pagination page={page} total={total} basePath="/college-admin/users" params={{ role, college: collegeId }} />
     </>
   );
 }

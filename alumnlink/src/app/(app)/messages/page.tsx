@@ -1,11 +1,11 @@
 /**
  * FILE: src/app/(app)/messages/page.tsx
- * PURPOSE: Inbox — conversations with last message and live unread counts (computed by my_conversations()).
+ * PURPOSE: Inbox — conversations with last message and live unread counts (my_conversations(), one page of 20).
  * TYPE: page
  * CALLED BY: sidebar nav
- * CALLS: lib/permissions → requireUser, lib/supabase/server → rpc my_conversations
+ * CALLS: lib/permissions → requireUser, lib/supabase/server → rpc my_conversations(p_limit, p_offset) + my_conversations_count
  * EXPORTS: default MessagesPage
- * CONTROL FLOW: RPC → list → link to /messages/[id]
+ * CONTROL FLOW: ?page → RPC page + count → list → link to /messages/[id] → Pagination
  * SIZE: small
  */
 import Link from 'next/link';
@@ -14,14 +14,21 @@ import { createClient } from '@/lib/supabase/server';
 import { Avatar, EmptyState, PageHeader } from '@/components/ui/display';
 import { buttonVariants } from '@/components/ui/button';
 import { timeAgo } from '@/lib/utils';
+import { Pagination, pageRange } from '@/components/ui/table';
+import { PAGE_SIZE } from '@/lib/constants';
 
 type Row = { conversation_id: string; last_message_at: string | null; other_id: string; other_name: string | null; other_photo: string | null; last_body: string | null; unread: number };
 
-export default async function MessagesPage() {
+export default async function MessagesPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   await requireUser();
+  const { page, from } = pageRange((await searchParams).page);
   const supabase = await createClient();
-  const { data } = await supabase.rpc('my_conversations');
+  const [{ data }, { data: total }] = await Promise.all([
+    supabase.rpc('my_conversations', { p_limit: PAGE_SIZE, p_offset: from }),
+    supabase.rpc('my_conversations_count'),
+  ]);
   const rows = (data ?? []) as Row[];
+  const totalCount = Number(total ?? 0);
   return (
     <>
       <PageHeader title="Messages" />
@@ -36,6 +43,7 @@ export default async function MessagesPage() {
           ))}
         </ul>
       )}
+      <Pagination page={page} total={totalCount} basePath="/messages" />
     </>
   );
 }

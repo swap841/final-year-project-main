@@ -13,7 +13,7 @@ import Link from 'next/link';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { Card } from '@/components/ui/card';
 import { EmptyState, PageHeader } from '@/components/ui/display';
-import { Table, Td, Th } from '@/components/ui/table';
+import { Pagination, Table, Td, Th, pageRange } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Avatar } from '@/components/ui/display';
 import { StaffToggle } from '@/components/admin/AdminForms';
@@ -25,22 +25,22 @@ import { listUsersForUniversityAdmin } from '@/lib/actions/user-management';
 
 const ALLOWED_ROLES: UserRole[] = ['COLLEGE_ADMIN', 'STUDENT', 'ALUMNI'];
 
-export default async function UnivUsersPage({ searchParams }: { searchParams: Promise<{ college?: string; role?: string }> }) {
+export default async function UnivUsersPage({ searchParams }: { searchParams: Promise<{ college?: string; role?: string; page?: string }> }) {
   const { universityId, name } = await universityScope();
   if (!universityId) return <EmptyState title="No university assigned" />;
 
-  const { college: collegeId, role } = await searchParams;
+  const sp = await searchParams;
+  const { college: collegeId, role } = sp;
+  const { page } = pageRange(sp.page);
   const roleFilter = role ? [role as UserRole] : undefined;
-  const result = await listUsersForUniversityAdmin({ roleFilter, collegeId });
-  const users = result.ok ? result.data : [];
+  const result = await listUsersForUniversityAdmin({ roleFilter, collegeId, page });
+  const users = result.ok ? result.data.users : [];
+  const total = result.ok ? result.data.total : 0;
 
   const db = createAdminClient();
   const { data: allColleges } = await db.from('institutions').select('id, name').eq('parent_institution_id', universityId).eq('type', 'COLLEGE').order('name');
   const colleges = (allColleges ?? []) as { id: string; name: string }[];
 
-  const allRoles = [...new Set(users.flatMap((u) => u.roles.map((r) => r.role)))]
-    .filter((r) => ALLOWED_ROLES.includes(r))
-    .sort((a, b) => ALLOWED_ROLES.indexOf(a) - ALLOWED_ROLES.indexOf(b));
 
   return (
     <>
@@ -54,7 +54,7 @@ export default async function UnivUsersPage({ searchParams }: { searchParams: Pr
           <a href={`/university-admin/users${collegeId ? `?college=${collegeId}` : ''}`} className={`px-3 py-1 rounded-full text-sm ${!role ? 'bg-primary text-on-primary' : 'bg-surface-container-highest'}`}>
             All
           </a>
-          {allRoles.map((r) => (
+          {ALLOWED_ROLES.map((r) => (
             <a
               key={r}
               href={`/university-admin/users?role=${r}${collegeId ? `&college=${collegeId}` : ''}`}
@@ -124,6 +124,7 @@ export default async function UnivUsersPage({ searchParams }: { searchParams: Pr
           </tbody>
         </Table>
       )}
+      <Pagination page={page} total={total} basePath="/university-admin/users" params={{ role, college: collegeId }} />
     </>
   );
 }

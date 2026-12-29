@@ -15,6 +15,7 @@ import { safeAction, userError } from '@/lib/action';
 import { requireRole, collegeIdsFor } from '@/lib/permissions';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { audit } from '@/lib/audit';
+import { PAGE_SIZE } from '@/lib/constants';
 import type { UserRole } from '@/types/database';
 
 const uuid = z.string().uuid();
@@ -30,24 +31,32 @@ export interface UserWithRoles {
   department_name: string | null;
 }
 
-async function getUsersForCollegeIds(collegeIds: string[]): Promise<UserWithRoles[]> {
-  if (collegeIds.length === 0) return [];
+const ROLE_ENUM = ['SUPER_ADMIN', 'UNIV_ADMIN', 'COLLEGE_ADMIN', 'FACULTY', 'TPO', 'STUDENT', 'ALUMNI'] as const;
+const pageSchema = z.number().int().min(1).max(10_000).optional();
+
+export interface UserPage { users: UserWithRoles[]; total: number; page: number }
+
+/**
+ * Phase 3: one page of 20 users. admin_users_page() returns the page of distinct user ids with the role
+ * filter applied in SQL (before this, every user in scope was loaded on every page view); the rows for
+ * those ids are then loaded in parallel.
+ */
+async function getUsersPage(collegeIds: string[] | null, roleFilter: UserRole[] | undefined, page: number): Promise<UserPage> {
   const db = createAdminClient();
+  const roles = roleFilter?.length ? roleFilter : null;
+  const [{ data: pageRows }, { data: total }] = await Promise.all([
+    db.rpc('admin_users_page', { p_colleges: collegeIds, p_roles: roles, p_limit: PAGE_SIZE, p_offset: (page - 1) * PAGE_SIZE }),
+    db.rpc('admin_users_count', { p_colleges: collegeIds, p_roles: roles }),
+  ]);
+  const userIds = ((pageRows ?? []) as { user_id: string }[]).map((r) => r.user_id);
+  const totalCount = Number(total ?? 0);
+  if (userIds.length === 0) return { users: [], total: totalCount, page };
 
-  const { data: userRoles } = await db
-    .from('user_roles')
-    .select('id, user_id, role, college_id, institution_id, department_id, is_active')
-    .in('college_id', collegeIds)
-    .eq('is_active', true);
-
-  if (!userRoles?.length) return [];
-
-  const userIds = [...new Set(userRoles.map((r) => r.user_id))];
-
-  const [{ data: users }, { data: colleges }, { data: departments }, { data: institutions }] = await Promise.all([
+  const [{ data: userRoles }, { data: users }, { data: colleges }, { data: departments }, { data: institutions }] = await Promise.all([
+    db.from('user_roles').select('id, user_id, role, college_id, institution_id, department_id, is_active').in('user_id', userIds).eq('is_active', true),
     db.from('users').select('id, email, name, photo_url').in('id', userIds),
-    db.from('institutions').select('id, name, parent_institution_id').in('id', collegeIds),
-    db.from('departments').select('id, name, college_id').in('college_id', collegeIds),
+    db.from('institutions').select('id, name, parent_institution_id').eq('type', 'COLLEGE'),
+    db.from('departments').select('id, name, college_id'),
     db.from('institutions').select('id, name').eq('type', 'UNIVERSITY'),
   ]);
 
@@ -57,13 +66,13 @@ async function getUsersForCollegeIds(collegeIds: string[]): Promise<UserWithRole
   const uniMap = new Map((institutions ?? []).map((i) => [i.id, i]));
 
   const rolesByUser = new Map<string, UserWithRoles['roles']>();
-  for (const r of userRoles) {
+  for (const r of userRoles ?? []) {
     const arr = rolesByUser.get(r.user_id) ?? [];
     arr.push(r);
     rolesByUser.set(r.user_id, arr);
   }
 
-  return userIds.map((uid) => {
+  const mapped: UserWithRoles[] = userIds.map((uid) => {
     const u = userMap.get(uid);
     const roles = rolesByUser.get(uid) ?? [];
     const firstCollegeId = roles[0]?.college_id;
@@ -82,75 +91,24 @@ async function getUsersForCollegeIds(collegeIds: string[]): Promise<UserWithRole
       department_name: dept?.name ?? null,
     };
   });
+
+  return { users: mapped, total: totalCount, page };
 }
 
 export async function listUsersInScope(input: unknown) {
   return safeAction(async () => {
-    const { roleFilter } = z.object({ roleFilter: z.array(z.enum(['SUPER_ADMIN', 'UNIV_ADMIN', 'COLLEGE_ADMIN', 'FACULTY', 'TPO', 'STUDENT', 'ALUMNI'])).optional() }).strict().parse(input);
+    const { roleFilter, page } = z.object({ roleFilter: z.array(z.enum(ROLE_ENUM)).optional(), page: pageSchema }).strict().parse(input);
     await requireRole(['SUPER_ADMIN']);
-    const db = createAdminClient();
-
-    const { data: allRoles } = await db
-      .from('user_roles')
-      .select('id, user_id, role, college_id, institution_id, department_id, is_active')
-      .eq('is_active', true);
-
-    if (!allRoles?.length) return [];
-
-    const userIds = [...new Set(allRoles.map((r) => r.user_id))];
-
-    const [{ data: users }, { data: colleges }, { data: departments }, { data: institutions }] = await Promise.all([
-      db.from('users').select('id, email, name, photo_url').in('id', userIds),
-      db.from('institutions').select('id, name, parent_institution_id').eq('type', 'COLLEGE'),
-      db.from('departments').select('id, name, college_id'),
-      db.from('institutions').select('id, name').eq('type', 'UNIVERSITY'),
-    ]);
-
-    const userMap = new Map(users?.map((u) => [u.id, u]) ?? []);
-    const collegeMap = new Map((colleges ?? []).map((c) => [c.id, c]));
-    const deptMap = new Map((departments ?? []).map((d) => [d.id, d]));
-    const uniMap = new Map((institutions ?? []).map((i) => [i.id, i]));
-
-    const rolesByUser = new Map<string, UserWithRoles['roles']>();
-    for (const r of allRoles) {
-      const arr = rolesByUser.get(r.user_id) ?? [];
-      arr.push(r);
-      rolesByUser.set(r.user_id, arr);
-    }
-
-    let result = userIds.map((uid) => {
-      const u = userMap.get(uid);
-      const roles = rolesByUser.get(uid) ?? [];
-      const firstCollegeId = roles[0]?.college_id;
-      const college = firstCollegeId ? collegeMap.get(firstCollegeId) : null;
-      const uni = college?.parent_institution_id ? uniMap.get(college.parent_institution_id) : null;
-      const dept = roles[0]?.department_id ? deptMap.get(roles[0].department_id) : null;
-
-      return {
-        id: uid,
-        email: u?.email ?? '',
-        name: u?.name ?? null,
-        photo_url: u?.photo_url ?? null,
-        roles,
-        college_name: college?.name ?? null,
-        university_name: uni?.name ?? null,
-        department_name: dept?.name ?? null,
-      };
-    });
-
-    if (roleFilter?.length) {
-      result = result.filter((u) => u.roles.some((r) => roleFilter.includes(r.role)));
-    }
-
-    return result;
+    return getUsersPage(null, roleFilter, page ?? 1);
   });
 }
 
 export async function listUsersForUniversityAdmin(input: unknown) {
   return safeAction(async () => {
-    const { roleFilter, collegeId } = z.object({
-      roleFilter: z.array(z.enum(['SUPER_ADMIN', 'UNIV_ADMIN', 'COLLEGE_ADMIN', 'FACULTY', 'TPO', 'STUDENT', 'ALUMNI'])).optional(),
+    const { roleFilter, collegeId, page } = z.object({
+      roleFilter: z.array(z.enum(ROLE_ENUM)).optional(),
       collegeId: uuid.optional(),
+      page: pageSchema,
     }).strict().parse(input);
 
     const { universityId } = await (await import('@/lib/scope')).universityScope();
@@ -168,34 +126,22 @@ export async function listUsersForUniversityAdmin(input: unknown) {
       collegeIds = (cols ?? []).map((c) => c.id);
     }
 
-    let users = await getUsersForCollegeIds(collegeIds);
-
-    if (roleFilter?.length) {
-      users = users.filter((u) => u.roles.some((r) => roleFilter.includes(r.role)));
-    }
-
-    return users;
+    return getUsersPage(collegeIds, roleFilter, page ?? 1);
   });
 }
 
 export async function listUsersForCollegeAdmin(input: unknown) {
   return safeAction(async () => {
-    const { roleFilter, collegeId: requestedCollegeId } = z.object({
-      roleFilter: z.array(z.enum(['SUPER_ADMIN', 'UNIV_ADMIN', 'COLLEGE_ADMIN', 'FACULTY', 'TPO', 'STUDENT', 'ALUMNI'])).optional(),
+    const { roleFilter, collegeId: requestedCollegeId, page } = z.object({
+      roleFilter: z.array(z.enum(ROLE_ENUM)).optional(),
       collegeId: uuid.optional(),
+      page: pageSchema,
     }).strict().parse(input);
 
     const { collegeId } = await (await import('@/lib/scope')).collegeScope(['COLLEGE_ADMIN'], requestedCollegeId);
     if (!collegeId) throw userError('No college assigned.');
 
-    const users = await getUsersForCollegeIds([collegeId]);
-
-    let result = users;
-    if (roleFilter?.length) {
-      result = result.filter((u) => u.roles.some((r) => roleFilter.includes(r.role)));
-    }
-
-    return result;
+    return getUsersPage([collegeId], roleFilter, page ?? 1);
   });
 }
 
