@@ -41,4 +41,4 @@ The image is built from Next.js `output: 'standalone'` (see `Dockerfile`). `NEXT
 baked in at build time; every secret is read at run time from the environment.
 
 ## Docs
-`docs/ARCHITECTURE.md` (how the app works — plain language) · `docs/MANUAL_STEPS.md` (owner click-paths) · `docs/ROUTES.md` · `docs/CONTROL_FLOW.md` · `docs/FILE_MAP.md` · `docs/DECISIONS.md` · `docs/DESIGN_MAP.md` · `docs/MFA.md` · `docs/PERF_BASELINE.md` · `docs/DEMO_DAY_RUNBOOK.md` · `docs/BULK_ONBOARDING_PROPOSAL.md` · `PROGRESS.md`
+`docs/ARCHITECTURE.md` (how the app works — plain language) · `docs/MANUAL_STEPS.md` (owner click-paths) · `docs/ROUTES.md` · `docs/CONTROL_FLOW.md` · `docs/FILE_MAP.md` · `docs/DECISIONS.md` · `docs/DESIGN_MAP.md` · `docs/MFA.md` · `docs/PERF_BASELINE.md` · `docs/DEMO_DAY_RUNBOOK.md` · `docs/BULK_ONBOARDING_PROPOSAL.md` · `docs/PRD.md` (original brief, historical)

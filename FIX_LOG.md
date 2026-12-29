@@ -383,3 +383,46 @@ npm run lint        # PASS
 npm run test:unit   # 32 pass, 0 fail
 npm run build       # NOT verified here (1.6 GB sandbox RAM) — CI runs it
 ```
+
+---
+
+## Pre-deploy cleanup (2026-12-29)
+
+Branch `chore/cleanup-before-deploy`. No behaviour change — deleted files that are not part of the app,
+moved the PRD into docs, fixed one migration filename.
+
+### Deleted
+| Path | Why |
+|---|---|
+| `test_reports/` (4 files) | old agent-run test output (Oct) — not part of the app |
+| `memory/` (`PRD.md`, `.gitkeep`) | agent-platform folder; the PRD was moved to `alumnlink/docs/PRD.md` (with a historical note) |
+| `alumnlink/docs/WAVE_LOG.md` | the Wave 0/1 fix log — superseded by the repo-root `FIX_LOG.md` |
+| `alumnlink/docs/TEST_AND_DEPLOY.md` | the pre-Phase-1 checklist — superseded by `docs/DEMO_DAY_RUNBOOK.md` + `docs/MANUAL_STEPS.md` and out of date (said "120/min per IP", migrations 012–013 only) |
+| `alumnlink/PROGRESS.md` | the original build log — out of date (said feed/mentorship were "deferred") |
+| `supabase/.local-rls-test.sql`, `.local-feed-test.sql`, `.local-photo-match-test.sql`, `.local-scope-test.sql` | one-off validation scripts from the build; the SQL tests in `supabase/tests/` are the live proof. `.local-stub.sql` is KEPT (CI needs it) |
+
+### Renamed / moved
+- `supabase/migrations/010_mentorship_fix.sql.sql` → **`010_mentorship_fix.sql`** (the double extension was a typo;
+  the header inside already said the right name). The migration is already applied — renaming a file does not
+  change the database, and a fresh run sorts it in the same place.
+- `memory/PRD.md` → `alumnlink/docs/PRD.md`, with a historical note at the top.
+- `docs/FILE_MAP.md` regenerated (`node scripts/gen-file-map.mjs`, 224 files).
+- `.env.example`: removed 9 keys for Cashfree / PayU / Stripe — no adapter exists for them (only Razorpay + manual UPI).
+- `docs/DECISIONS.md` #25 now points at `.local-stub.sql` only; README docs list updated.
+
+### Migrations — what I did NOT do (and why)
+- **No merge.** Migrations 001–018 are applied history. Merging them would change nothing on the live database
+  and would make a fresh database impossible to reason about; each file is a step the database actually went
+  through. 001–013 were applied earlier, 014–018 are the new ones still to apply.
+- **No delete.** Nothing in 001–018 is a no-op or a duplicate: each defines something the next one depends on
+  (010 is an idempotent repair for an old column name — it is a no-op on a fresh 001 but it is already applied).
+- **No reorder.** The numbers are contiguous 001…018; every file sorts correctly.
+
+### Checks after the cleanup
+```bash
+cd alumnlink
+npm run typecheck   # PASS
+npm run lint        # PASS
+npm run test:unit   # 32 pass, 0 fail
+# SQL suite on local Postgres 15 (stub + 001…018 + seed + tests/*.sql) → 012, 013, 014, 016, 017, 018 PASS
+```

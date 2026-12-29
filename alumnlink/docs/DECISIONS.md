@@ -30,7 +30,7 @@ Every assumption made while building AlumnLink autonomously.
 22. Landing testimonial is read from `platform_settings` key `landing_testimonial` (`{"quote","name","role"}`); hidden if absent — no fake quotes.
 23. CSV exports are generated client-side from the rows on the current page (prefix-escaped against spreadsheet formula injection).
 24. Unused primitives from the brief (dropdown, data-table, `/_kit` route) were not created; tables use `Table` + `Pagination`, menus are inline.
-25. Hidden `supabase/.local-stub.sql` and `.local-rls-test.sql` are local-only helpers used to validate migrations + RLS on vanilla Postgres. Never run them on Supabase.
+25. Hidden `supabase/.local-stub.sql` is a local-only helper (it fakes the Supabase auth/storage schemas) used by CI and the SQL tests in `supabase/tests/` to validate migrations + RLS on vanilla Postgres. Never run it on Supabase.
 
 ## Wave 0 and Wave 1 (security + speed fixes)
 26. **Directory is signed-in only.** `directory_search` is revoked from `anon` and checks `is_verified()`; `/directory` shows a sign-in prompt to anonymous visitors. Migration 012 also fixes the WHERE precedence (college + search filters now apply to the students/alumni branch) and pins `students.college_id` / `alumni.college_id` on self-update.
