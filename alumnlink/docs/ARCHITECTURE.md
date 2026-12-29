@@ -83,7 +83,6 @@ explain.
 
 ## If you ever outgrow this (not now)
 
-- **More traffic** → the same code runs as a container: `Dockerfile` + `output: 'standalone'`.
 - **Shared rate limits** → set `UPSTASH_REDIS_REST_URL` / `_TOKEN` (already wired).
 - **More reads** → add an index after an `explain analyze` shows a slow query (see `docs/PERF_BASELINE.md`).
 - **Leaving Supabase** → the only hard couplings are Supabase Auth, `auth.uid()` inside the RLS

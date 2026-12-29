@@ -30,15 +30,5 @@ The app builds with an empty `.env.local`; missing keys produce clear runtime er
 - `vercel.json` pins the function region to `bom1` (Mumbai) — change it if your Supabase project is elsewhere.
 - Render also works (Node 22 web service, build `npm install && npm run build`, start `npm start`).
 
-## Run in Docker (optional — not required for Vercel)
-```bash
-docker build -t alumnlink \
-  --build-arg NEXT_PUBLIC_SUPABASE_URL=https://<project>.supabase.co \
-  --build-arg NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon key> .
-docker run -p 3000:3000 --env-file .env.production alumnlink
-```
-The image is built from Next.js `output: 'standalone'` (see `Dockerfile`). `NEXT_PUBLIC_*` values are
-baked in at build time; every secret is read at run time from the environment.
-
 ## Docs
 `docs/SETUP.md` (owner setup + config) · `docs/ARCHITECTURE.md` (how the app works) · `docs/ROUTES.md` · `docs/CONTROL_FLOW.md` · `docs/FILE_MAP.md` · `docs/DEMO_DAY_RUNBOOK.md` · `docs/PERF_BASELINE.md` · `docs/FIX_LOG.md` (every fix, phase by phase) · the repo root `../README.md` (configuration)
