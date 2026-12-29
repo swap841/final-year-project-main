@@ -28,6 +28,7 @@ const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const PUBLIC = [
   /^\/$/, /^\/login$/, /^\/invite\/[a-f0-9]+$/, /^\/directory$/, /^\/jobs$/, new RegExp(`^/jobs/${UUID}$`),
   /^\/events$/, new RegExp(`^/events/${UUID}$`), /^\/auth\//, /^\/api\//, /^\/manifest\.webmanifest$/,
+  /^\/about$/, /^\/terms$/, /^\/privacy$/,
 ];
 const ONBOARDING_OK = [/^\/onboarding\//, /^\/invite\//, /^\/settings\/account$/];
 
