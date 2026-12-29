@@ -1,12 +1,13 @@
 'use client';
 /**
  * FILE: src/components/ui/file-upload.tsx
- * PURPOSE: File picker that validates MIME + size client-side, uploads to Supabase Storage at `${uid}/${uuid}.${ext}`.
+ * PURPOSE: File picker that validates MIME + size client-side, compresses images to <=300 KB (WebP), caps a PDF at
+ *          2 MB, uploads to Supabase Storage at `${uid}/${uuid}.${ext}`.
  * TYPE: component
  * CALLED BY: components/onboarding/VerifyForm.tsx (verification-docs), components/profile/ProfileForm.tsx (avatars), components/feed/Composer.tsx (post-images)
  * CALLS: lib/supabase/client → storage.from(bucket).upload
  * EXPORTS: FileUpload
- * CONTROL FLOW: 1. choose file → 2. check type/size → 3. convert images to WebP (not verification docs) → 4. upload with random name → 5. onUploaded(path)
+ * CONTROL FLOW: 1. choose file → 2. check type/size (PDF ≤ 2 MB) → 3. compress image to WebP ≤ 300 KB → 4. upload with random name → 5. onUploaded(path)
  * SIZE: small
  */
 import { useId, useState } from 'react';
@@ -15,16 +16,31 @@ import { Icon } from '@/components/ui/icon';
 
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' };
 
-// Convert a JPEG/PNG to WebP in the browser before upload (smaller files, same look). Falls back to the original on any error.
-async function toWebp(file: File): Promise<File> {
-  if (!['image/jpeg', 'image/png'].includes(file.type)) return file;
+// Phase 1: 2,000 ID uploads would exceed the 1 GB storage bucket. Every image is re-encoded to WebP
+// and shrunk (dimension and quality ladder) until it is about 300 KB or smaller.
+const TARGET_BYTES = 300 * 1024;
+const MAX_DIMENSION = 1600;
+const PDF_MAX_MB = 2;
+
+async function compressImage(file: File): Promise<File> {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return file;
+  if (file.type === 'image/webp' && file.size <= TARGET_BYTES) return file;
   try {
     const bitmap = await createImageBitmap(file);
-    const canvas = document.createElement('canvas');
-    canvas.width = bitmap.width;
-    canvas.height = bitmap.height;
-    canvas.getContext('2d')?.drawImage(bitmap, 0, 0);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.85));
+    let scale = Math.min(1, MAX_DIMENSION / Math.max(bitmap.width, bitmap.height));
+    let blob: Blob | null = null;
+    for (let round = 0; round < 4; round++) {
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      for (const quality of [0.82, 0.7, 0.6, 0.5, 0.4]) {
+        blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', quality));
+        if (blob && blob.size <= TARGET_BYTES) break;
+      }
+      if (blob && blob.size <= TARGET_BYTES) break;
+      scale *= 0.7;
+    }
     if (!blob) return file;
     return new File([blob], file.name.replace(/\.[^.]+$/, '.webp'), { type: 'image/webp' });
   } catch {
@@ -40,9 +56,11 @@ export function FileUpload(p: { bucket: 'verification-docs' | 'avatars' | 'post-
     const file = e.target.files?.[0];
     if (!file) return;
     if (!p.accept.includes(file.type)) return setState({ busy: false, error: 'Unsupported file type.' });
+    const isPdf = file.type === 'application/pdf';
+    if (isPdf && file.size > PDF_MAX_MB * 1024 * 1024) return setState({ busy: false, error: `PDF must be under ${PDF_MAX_MB} MB.` });
     if (file.size > p.maxMb * 1024 * 1024) return setState({ busy: false, error: `File must be under ${p.maxMb} MB.` });
     setState({ busy: true });
-    const upload = p.bucket === 'verification-docs' ? file : await toWebp(file);
+    const upload = isPdf ? file : await compressImage(file);
     const type = upload.type || file.type;
     const path = `${p.userId}/${crypto.randomUUID()}.${EXT[type] ?? 'bin'}`;
     try {
