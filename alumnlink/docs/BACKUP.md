@@ -18,7 +18,7 @@ Owner checklist — the code cannot do these; they are clicked in the Supabase d
 3. Copy the Storage buckets from production: Supabase → Storage → download each bucket folder.
 4. Point the staging Render service at the restored project (its env vars).
 5. Run the migrations the restored database does not have yet, in order:
-   `supabase/migrations/012_security_fixes.sql`, then any newer number.
+   every file in `supabase/migrations/` whose number is higher than the restored database has.
 6. Sign in on staging, open /directory, /dashboard, /feed, /jobs and one donation page. Record the time it took.
 
 ## Restore to production (only in an emergency, owner's call)
@@ -29,5 +29,5 @@ Owner checklist — the code cannot do these; they are clicked in the Supabase d
 
 ## Migration order
 
-Migrations are applied in filename order, once each: `001 … 011` (already applied), then `012_security_fixes.sql`.
+Migrations are applied in filename order, once each: `001 … 020` (020_fuzzy_search.sql is the latest).
 Never edit a migration that has already run — add the next number.

@@ -511,3 +511,17 @@ no word forms, one phrase only, no ranking, no suggestions, and `%term%` cannot 
 - `/jobs` and `/events` call `search_jobs` / `search_events`; `/directory` uses `SearchBox` inside
   `DirectorySearch` (live, 300 ms) with the college select kept.
 - No new dependency.
+
+---
+
+## Final repo check (docs only — no code change)
+
+- Root `.gitignore` rewritten — it still carried entries from an unrelated project (agenthub, chainlit,
+  android-sdk, .emergent recordings, per-file `.next` cache packs …). Now only what this repo needs.
+- Deleted `alumnlink/docs/BULK_ONBOARDING_PROPOSAL.md` (a proposal that was never built).
+- Stale migration numbers fixed: README (`001…005` → `001…020`), STAGING (`001…012` → `001…020`),
+  BACKUP (migration-order section), MANUAL_STEPS (step 5), DEMO_DAY_RUNBOOK (`018` → `020`),
+  PERF_BASELINE, PRD.
+- `docs/ROUTES.md` — the SUPER_ADMIN sidebar line now lists All users and Site content.
+- `docs/FILE_MAP.md` regenerated (`node scripts/gen-file-map.mjs`) — 239 files, includes the files added
+  after Phase 5 (SearchBox, NavbarAuth, legal pages, MFA, site content, migration 020 …).
