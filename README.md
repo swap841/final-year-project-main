@@ -64,8 +64,7 @@ npm run typecheck && npm run lint && npm run test:unit     # 33 unit tests
 ```
 
 The SQL/RLS tests (`alumnlink/supabase/tests/*.sql`) run on a plain Postgres with the Supabase stub:
-`alumnlink/supabase/.local-stub.sql` → every migration → `seed.sql` → every test file. CI does the same
-(`.github/workflows/ci.yml`).
+`alumnlink/supabase/.local-stub.sql` → every migration → `seed.sql` → every test file.
 
 ## Deploy
 
