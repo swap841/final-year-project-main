@@ -1,16 +1,16 @@
 /**
  * FILE: src/components/landing/Navbar.tsx
- * PURPOSE: Public top navigation (Directory, Jobs, Events, Sign in).
+ * PURPOSE: Public top navigation (Directory, Jobs, Events, Sign in / Go to dashboard).
  * TYPE: component
  * CALLED BY: app/(public)/layout.tsx
- * CALLS: components/layout/Logo, next/link
+ * CALLS: components/layout/Logo, components/landing/NavbarAuth, next/link
  * EXPORTS: Navbar
- * CONTROL FLOW: presentational
+ * CONTROL FLOW: presentational; NavbarAuth swaps "Sign in" for "Go to dashboard" when a session exists
  * SIZE: small
  */
 import Link from 'next/link';
 import { Logo } from '@/components/layout/Logo';
-import { buttonVariants } from '@/components/ui/button';
+import { NavbarAuth } from '@/components/landing/NavbarAuth';
 
 const LINKS = [{ href: '/directory', label: 'Directory' }, { href: '/jobs', label: 'Jobs' }, { href: '/events', label: 'Events' }];
 
@@ -22,7 +22,7 @@ export function Navbar() {
         <nav className="hidden items-center gap-7 md:flex" aria-label="Public">
           {LINKS.map((l) => <Link key={l.href} href={l.href} className="text-label-md text-on-surface-variant hover:text-on-surface" data-testid={`public-nav-${l.label.toLowerCase()}`}>{l.label}</Link>)}
         </nav>
-        <Link href="/login" className={buttonVariants({ size: 'sm' })} data-testid="navbar-signin-btn">Sign in</Link>
+        <NavbarAuth />
       </div>
       <nav className="flex justify-center gap-6 border-t border-outline-variant/50 py-2 md:hidden" aria-label="Public mobile">
         {LINKS.map((l) => <Link key={l.href} href={l.href} className="text-label-sm text-on-surface-variant">{l.label}</Link>)}
