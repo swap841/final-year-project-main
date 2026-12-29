@@ -69,7 +69,7 @@ export async function requestMentor(input: unknown) {
     const s = await requireUser();
     requireVerified(s);
     if (!s.roleNames.includes('STUDENT')) throw userError('Only students can request mentoring.');
-    const rl = rateLimit(`mentor:${s.userId}`, 10, 3_600_000);
+    const rl = await rateLimit(`mentor:${s.userId}`, 10, 3_600_000, { durable: true });
     if (!rl.ok) throw userError(`Too many requests. Try again in ${Math.ceil(rl.retryAfter / 60)} min.`);
     const v = mentorRequestSchema.parse(input);
     const supabase = await createClient();

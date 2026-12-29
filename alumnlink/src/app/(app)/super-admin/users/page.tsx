@@ -12,7 +12,7 @@ import { requireRole } from '@/lib/permissions';
 import Link from 'next/link';
 import { Card } from '@/components/ui/card';
 import { EmptyState, PageHeader } from '@/components/ui/display';
-import { Table, Td, Th } from '@/components/ui/table';
+import { Pagination, Table, Td, Th, pageRange } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Avatar } from '@/components/ui/display';
 import { StaffToggle } from '@/components/admin/AdminForms';
@@ -21,13 +21,16 @@ import { ROLE_LABELS, STAFF_ROLES } from '@/lib/constants';
 import type { UserRole } from '@/types/database';
 import { listUsersInScope } from '@/lib/actions/user-management';
 
-export default async function SuperAdminUsersPage({ searchParams }: { searchParams: Promise<{ role?: string }> }) {
+export default async function SuperAdminUsersPage({ searchParams }: { searchParams: Promise<{ role?: string; page?: string }> }) {
   await requireRole(['SUPER_ADMIN']);
-  const { role } = await searchParams;
+  const sp = await searchParams;
+  const role = sp.role;
+  const { page } = pageRange(sp.page);
   const roleFilter = role ? [role as UserRole] : undefined;
-  const result = await listUsersInScope({ roleFilter });
-  const users = result.ok ? result.data : [];
-  const allRoles = [...new Set(users.flatMap((u) => u.roles.map((r) => r.role)))].sort((a, b) => STAFF_ROLES.indexOf(a) - STAFF_ROLES.indexOf(b));
+  const result = await listUsersInScope({ roleFilter, page });
+  const users = result.ok ? result.data.users : [];
+  const total = result.ok ? result.data.total : 0;
+  const allRoles = [...STAFF_ROLES, ...(['STUDENT', 'ALUMNI'] as UserRole[])].sort((a, b) => STAFF_ROLES.indexOf(a) - STAFF_ROLES.indexOf(b));
 
   return (
     <>
@@ -102,6 +105,7 @@ export default async function SuperAdminUsersPage({ searchParams }: { searchPara
           </tbody>
         </Table>
       )}
+      <Pagination page={page} total={total} basePath="/super-admin/users" params={{ role }} />
     </>
   );
 }

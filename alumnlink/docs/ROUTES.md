@@ -4,7 +4,7 @@ Gating is enforced twice: `src/middleware.ts` (ROLE_GATES + verification redirec
 
 | Route | Access |
 |---|---|
-| `/` `/login` `/directory` `/jobs` `/jobs/[id]` `/events` `/events/[id]` `/invite/[token]` | Public |
+| `/` `/login` `/directory` `/jobs` `/jobs/[id]` `/events` `/events/[id]` `/invite/[token]` `/about` `/terms` `/privacy` | Public |
 | `/api/health` `/api/stats` `/api/payments/webhook/[provider]` | Public (webhook = signature) |
 | `/auth/callback` `/auth/signout` | Public (callback rate-limited; signout POST + origin) |
 | `/onboarding/role-select` `/onboarding/verify` `/onboarding/pending` | Signed in |
@@ -14,7 +14,7 @@ Gating is enforced twice: `src/middleware.ts` (ROLE_GATES + verification redirec
 | `/settings/account` | Signed in (also reachable while unverified) |
 | `/jobs/new` `/jobs/mine` | ALUMNI, TPO |
 | `/events/new` | FACULTY, TPO, COLLEGE_ADMIN |
-| `/super-admin/stats` `/universities` `/invite` `/gateways` | SUPER_ADMIN |
+| `/super-admin/stats` `/universities` `/colleges` `/invite` `/users` `/gateways` `/content` | SUPER_ADMIN |
 | `/university-admin/stats` `/colleges` `/invite` | UNIV_ADMIN |
 | `/college-admin/stats` `/departments` `/staff` `/invite` `/jobs-approval` `/events-approval` `/donations` | COLLEGE_ADMIN |
 | `/faculty/verification-queue` `/faculty/verification/[id]` `/faculty/students` `/faculty/alumni` | FACULTY, COLLEGE_ADMIN |

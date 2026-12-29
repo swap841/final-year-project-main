@@ -25,7 +25,7 @@ export async function POST(req: Request) {
   try {
     assertSameOrigin(req);
     const me = await requireUser();
-    const rl = rateLimit(`invite:${me.userId}`, LIMITS.invites.limit, LIMITS.invites.windowMs);
+    const rl = await rateLimit(`invite:${me.userId}`, LIMITS.invites.limit, LIMITS.invites.windowMs, { durable: true });
     if (!rl.ok) return tooManyRequests(rl.retryAfter);
     const v = inviteCreateSchema.parse(await req.json());
     const db = createAdminClient();

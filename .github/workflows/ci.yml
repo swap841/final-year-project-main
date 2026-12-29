@@ -7,7 +7,7 @@ on:
 
 jobs:
   app:
-    name: typecheck · lint · build
+    name: typecheck · lint · unit tests · build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -23,6 +23,8 @@ jobs:
         run: npm run typecheck
       - name: Lint
         run: npm run lint
+      - name: Unit tests
+        run: npm run test:unit
       - name: Build
         run: npm run build
         env:

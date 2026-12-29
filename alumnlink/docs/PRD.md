@@ -1,5 +1,11 @@
 # PRD — AlumnLink
 
+> **Historical note.** This is the original build brief and build log from the first pass
+> (2026-10-19). It describes the state at that time; the current state is in
+> `docs/ARCHITECTURE.md` (how the app works), `docs/DECISIONS.md` and the repo-root `FIX_LOG.md`
+> (every fix since). Where this file says "Render" the app is now deployed on Vercel, and
+> "migrations 001–005" has grown to 001–018.
+
 ## Original problem statement
 "MASTER BUILD PROMPT — AlumnLink (Next.js 15 + Supabase + FCM)": autonomous build of a verified alumni/student networking SaaS for Indian universities and colleges. Multi-tenant (SUPER_ADMIN → UNIV_ADMIN → COLLEGE_ADMIN → FACULTY/TPO; STUDENT/ALUMNI self-register via Google and are verified by faculty). Supabase is the source of truth (Postgres, Auth with Google, RLS, Realtime, Storage); Firebase is used only for FCM push; Nodemailer SMTP; payments through a single adapter (Razorpay, Cashfree, PayU, Stripe, manual UPI); hosted on Render; strict security hardening, file header convention, docs (FILE_MAP, CONTROL_FLOW, ROUTES, DECISIONS, MANUAL_STEPS), 14 build phases.
 

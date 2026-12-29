@@ -5,7 +5,8 @@
  * CALLED BY: sidebar nav (Feed), notification urls /feed#post-<id>
  * CALLS: lib/permissions → requireUser, lib/supabase/server (rpc my_college_ids / my_network_college_ids, institutions, users, posts + counts, post_likes), feed components
  * EXPORTS: default FeedPage
- * CONTROL FLOW: postable colleges + university network → pick ?college (id | all) → load posts (limit, +1 for "more") → my likes → Composer + FeedList (polls every 20 s, no Realtime)
+ * CONTROL FLOW: postable colleges + university network → pick ?college (id | all) → load one page of posts (cursor ?before=<created_at>,
+ *               STEP+1 for "older") → my likes → Composer + FeedList (polls every 20 s, no Realtime)
  * SIZE: medium
  */
 import Link from 'next/link';
@@ -15,11 +16,12 @@ import { EmptyState, PageHeader } from '@/components/ui/display';
 import { Composer } from '@/components/feed/Composer';
 import { FeedList, type FeedPost } from '@/components/feed/FeedList';
 import { cn } from '@/lib/utils';
+import { feedCursorFilter, feedCursorFor, parseFeedCursor } from '@/lib/feed-cursor';
 
 type Row = Omit<FeedPost, 'likes' | 'comments' | 'liked' | 'image_url' | 'college'> & { image_path: string | null; college_id: string; post_likes: { count: number }[]; post_comments: { count: number }[] };
 const STEP = 20;
 
-export default async function FeedPage({ searchParams }: { searchParams: Promise<{ college?: string; limit?: string }> }) {
+export default async function FeedPage({ searchParams }: { searchParams: Promise<{ college?: string; before?: string }> }) {
   const sp = await searchParams;
   const s = await requireUser();
   const supabase = await createClient();
@@ -35,18 +37,24 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
   }
   const college = sp.college === 'all' ? 'all' : sp.college && viewIds.includes(sp.college) ? sp.college : postIds[0] ?? viewIds[0];
   const scopeIds = college === 'all' ? viewIds : [college];
-  const limit = Math.min(Math.max(Number(sp.limit) || STEP, STEP), 200);
+  // Phase 3: cursor pagination — ?before=<created_at>_<id> of the last post on the previous page.
+  // (created_at, id) is the cursor so posts that share a timestamp are not skipped. The old ?limit=
+  // link re-fetched every post from offset 0 on each click.
+  const cursor = parseFeedCursor(sp.before);
+  let postsQuery = supabase.from('posts').select('id, body, image_path, college_id, created_at, author_id, author:users!posts_author_id_fkey(id, name, headline, photo_url), post_likes(count), post_comments(count)')
+    .in('college_id', scopeIds).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(STEP + 1);
+  if (cursor) postsQuery = postsQuery.or(feedCursorFilter(cursor));
   const [{ data: colleges }, { data: me }, { data: rows }] = await Promise.all([
     supabase.from('institutions').select('id, name').in('id', viewIds).order('name'),
     supabase.from('users').select('name, photo_url').eq('id', s.userId).maybeSingle(),
-    supabase.from('posts').select('id, body, image_path, college_id, created_at, author_id, author:users!posts_author_id_fkey(id, name, headline, photo_url), post_likes(count), post_comments(count)')
-      .in('college_id', scopeIds).order('created_at', { ascending: false }).range(0, limit),
+    postsQuery,
   ]);
   const cols = (colleges ?? []) as { id: string; name: string }[];
   const nameOf = new Map(cols.map((c) => [c.id, c.name]));
   const list = (rows ?? []) as unknown as Row[];
-  const hasMore = list.length > limit;
-  const shown = list.slice(0, limit);
+  const hasMore = list.length > STEP;
+  const shown = list.slice(0, STEP);
+  const nextBefore = feedCursorFor(shown[shown.length - 1]);
   const { data: mine } = shown.length ? await supabase.from('post_likes').select('post_id').eq('user_id', s.userId).in('post_id', shown.map((p) => p.id)) : { data: [] };
   const liked = new Set((mine ?? []).map((l: { post_id: string }) => l.post_id));
   const posts: FeedPost[] = shown.map(({ post_likes, post_comments, image_path, college_id, ...p }) => ({
@@ -66,9 +74,10 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
       <PageHeader title="Feed" description={college === 'all' ? 'All colleges in your university' : nameOf.get(college)} />
       {cols.length > 1 && <div className="flex flex-wrap gap-2" data-testid="feed-college-switcher">{tab('all', isSuper ? 'All colleges' : 'Whole university')}{cols.slice(0, 30).map((c) => tab(c.id, c.name))}</div>}
       {composerCollege && <Composer collegeId={composerCollege} me={{ id: s.userId, name: me?.name ?? null, photo_url: me?.photo_url ?? null }} />}
+      {cursor && <div className="text-center"><Link href={`/feed?college=${college}`} className="text-secondary underline" data-testid="feed-newest">← Newest</Link></div>}
       {posts.length === 0 ? <EmptyState icon="dynamic_feed" title="Nothing posted yet" description="Be the first to share something." />
         : <FeedList initial={posts} meId={s.userId} staff={staff} />}
-      {hasMore && <div className="text-center"><Link href={`/feed?college=${college}&limit=${limit + STEP}`} scroll={false} className="text-secondary underline" data-testid="feed-load-more">Load more</Link></div>}
+      {hasMore && nextBefore && <div className="text-center"><Link href={`/feed?college=${college}&before=${encodeURIComponent(nextBefore)}`} scroll={false} className="text-secondary underline" data-testid="feed-load-more">Older posts →</Link></div>}
     </div>
   );
 }
