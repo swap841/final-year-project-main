@@ -37,7 +37,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
       <PageHeader title="Jobs" description="Every opening is reviewed by a placement officer before it appears here." />
       <div className="mb-6"><SearchBox basePath="/jobs" defaultValue={sp.q ?? ''} placeholder="Search title, company or location" ariaLabel="Search jobs" testId="jobs-search-input" buttonTestId="jobs-search-btn" /></div>
       {rows.length === 0 ? (term
-        ? <EmptyState icon="search_off" title={`No jobs match “${term}”`} description="Try another word, or clear the search." action={<Link href="/jobs" className="text-secondary underline" data-testid="jobs-clear-search">Clear search</Link>} />
+        ? <EmptyState icon="search_off" title={`No job found for “${term}”`} description="Check the spelling, or try a shorter word." action={<Link href="/jobs" className="text-secondary underline" data-testid="jobs-clear-search">Clear search</Link>} />
         : <EmptyState icon="work" title="No jobs yet" description="Approved openings will show up here." />) : (
         <ul className="grid gap-3 md:grid-cols-2" data-testid="jobs-list">
           {rows.map((j) => (
