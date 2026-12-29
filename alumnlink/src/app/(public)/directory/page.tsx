@@ -29,17 +29,19 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
   const page = Math.max(1, Number(sp.page) || 1);
   const supabase = await createClient();
   const college = sp.college && /^[0-9a-f-]{36}$/.test(sp.college) ? sp.college : null;
+  // the same characters jobs strips: a bare % or _ would turn the search into a wildcard
+  const q = sp.q?.replace(/[%_,()]/g, '').trim().slice(0, 60) || null;
   const session = await getSession();
   const [{ data: colleges }, { data }] = await Promise.all([
     supabase.from('institutions').select('id, name').eq('type', 'COLLEGE').order('name').limit(500),
     // AL-01: directory_search is authenticated-only — never call it without a session.
     session
-      ? supabase.rpc('directory_search', { q: sp.q?.slice(0, 60) ?? null, college, lim: PAGE_SIZE + 1, off: (page - 1) * PAGE_SIZE })
+      ? supabase.rpc('directory_search', { q, college, lim: PAGE_SIZE + 1, off: (page - 1) * PAGE_SIZE })
       : Promise.resolve({ data: [] as DirectoryEntry[] }),
   ]);
   const all = (data ?? []) as DirectoryEntry[];
   const rows = all.slice(0, PAGE_SIZE);
-  const qs = (p: number) => `/directory?${new URLSearchParams({ ...(sp.q ? { q: sp.q } : {}), ...(college ? { college } : {}), page: String(p) })}`;
+  const qs = (p: number) => `/directory?${new URLSearchParams({ ...(q ? { q } : {}), ...(college ? { college } : {}), page: String(p) })}`;
   return (
     <div className="mx-auto max-w-content px-4 py-10 md:px-8">
       <PageHeader title="Directory" description="Verified students and alumni. Open a profile to connect." />
@@ -52,8 +54,8 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
         />
       ) : (
       <>
-      <DirectorySearch q={sp.q ?? ''} college={college} colleges={colleges ?? []} />
-      {rows.length === 0 ? <EmptyState icon="groups" title="No members found" /> : (
+      <DirectorySearch q={q ?? ''} college={college} colleges={colleges ?? []} />
+      {rows.length === 0 ? <EmptyState icon="groups" title={q ? `No members match “${q}”` : 'No members found'} description={q ? 'Try another word.' : undefined} /> : (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="directory-list">
           {rows.map((m) => {
             const body = (

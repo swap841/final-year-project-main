@@ -1,17 +1,19 @@
 /**
  * FILE: src/app/(public)/events/page.tsx
- * PURPOSE: Public events list — upcoming APPROVED events (RLS: PUBLIC visibility for anon, + own college when signed in).
+ * PURPOSE: Public events list — upcoming APPROVED events with a search box (title / location).
  * TYPE: page
  * CALLED BY: GET /events
  * CALLS: lib/supabase/server (events + institutions embed)
  * EXPORTS: default EventsPage, generateMetadata
- * CONTROL FLOW: query starts_at >= now → range → cards
+ * CONTROL FLOW: ?q → or(title,location ilike) → starts_at >= now → range → cards → Pagination
  * SIZE: small
  */
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { EmptyState, PageHeader } from '@/components/ui/display';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
 import { Pagination, pageRange } from '@/components/ui/table';
 import { formatDateTime } from '@/lib/utils';
 
@@ -20,16 +22,23 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: 'Events', description: 'Alumni meets, webinars and campus events from verified colleges.' };
 }
 
-export default async function EventsPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
-  const { page, from, to } = pageRange((await searchParams).page);
+export default async function EventsPage({ searchParams }: { searchParams: Promise<{ page?: string; q?: string }> }) {
+  const sp = await searchParams;
+  const { page, from, to } = pageRange(sp.page);
+  const term = sp.q?.replace(/[%_,()]/g, '').trim().slice(0, 60) || null;
   const supabase = await createClient();
-  const { data, count } = await supabase.from('events').select('id, title, location, starts_at, college:institutions(name)', { count: 'exact' })
-    .eq('status', 'APPROVED').gte('starts_at', new Date().toISOString()).order('starts_at').range(from, to);
+  let query = supabase.from('events').select('id, title, location, starts_at, college:institutions(name)', { count: 'exact' })
+    .eq('status', 'APPROVED').gte('starts_at', new Date().toISOString());
+  if (term) query = query.or(`title.ilike.%${term}%,location.ilike.%${term}%`);
+  const { data, count } = await query.order('starts_at').range(from, to);
   const rows = (data ?? []) as unknown as { id: string; title: string; location: string | null; starts_at: string; college: { name: string } | null }[];
   return (
     <div className="mx-auto max-w-content px-4 py-10 md:px-8">
       <PageHeader title="Upcoming events" />
-      {rows.length === 0 ? <EmptyState icon="event" title="No upcoming events" /> : (
+      <form className="mb-6 flex gap-2"><Input key={sp.q ?? ''} name="q" defaultValue={sp.q} placeholder="Search title or location" aria-label="Search events" className="max-w-md" data-testid="events-search-input" /><Button type="submit" variant="outline" data-testid="events-search-btn">Search</Button></form>
+      {rows.length === 0 ? (term
+        ? <EmptyState icon="search_off" title={`No events match “${term}”`} description="Try another word, or clear the search." action={<Link href="/events" className="text-secondary underline" data-testid="events-clear-search">Clear search</Link>} />
+        : <EmptyState icon="event" title="No upcoming events" />) : (
         <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-3" data-testid="events-list">
           {rows.map((e) => {
             const d = new Date(e.starts_at);
@@ -45,7 +54,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
           })}
         </ul>
       )}
-      <Pagination page={page} total={count ?? 0} basePath="/events" />
+      <Pagination page={page} total={count ?? 0} basePath="/events" params={{ q: sp.q }} />
     </div>
   );
 }
