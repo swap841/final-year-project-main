@@ -455,3 +455,59 @@ Branch `feat/legal-pages-cookie-consent` (on top of `chore/cleanup-before-deploy
   (remembered in localStorage, `alumnlink_cookie_consent`).
 - Note: the Supabase session cookie already lasts 400 days (@supabase/ssr default `maxAge`), so
   "stay logged in next time" works with no code change — the notice only says so.
+
+---
+
+## Post-deploy: fixes found while testing on the live site
+
+### Site content save showed "Something went wrong" (PR #17)
+- Cause: an **extra audit trigger** (`audit_platform_settings` → `audit_trigger_func()`, not in our migrations)
+  read `NEW.id`; `platform_settings` has `key` as its primary key → the upsert failed.
+  Owner dropped that trigger in Supabase.
+- Code: `saveLegalPage` now throws `userError('Could not save the page: <db message>')` and logs
+  `[site-content] upsert <code> <message> <details> <hint>`; `safeAction` logs `JSON.stringify(err)` for a
+  non-Error throw (a PostgrestError is not an Error instance).
+
+### Navbar: "Go to dashboard" for a signed-in user (PR #18)
+- `src/components/landing/NavbarAuth.tsx` — reads the Supabase session cookie in the browser
+  (`auth.getSession()`, local, no server call) and shows **Go to dashboard** (`/dashboard`) instead of
+  **Sign in** (`/login`). `Navbar` renders it; the public layout stays a server component.
+
+### Search fixes (PR #19)
+- `/jobs`: matched title + company only → now title + company + **location**; the empty state says
+  `No jobs match “x”` with a Clear search link; the input re-mounts when `q` changes.
+- `/events`: had **no search box** → added (title / location), empty state, pagination keeps `?q`.
+- `/directory`: the term was not sanitised (`%` / `_` became wildcards) → stripped like jobs; the empty
+  state names the search.
+
+## Phase 6 — typo-tolerant search + autocomplete (migration 020)
+
+**Problem:** the search was `ILIKE '%term%'` — no typo tolerance ("developer" did not find "Devloper"),
+no word forms, one phrase only, no ranking, no suggestions, and `%term%` cannot use an index.
+
+**Database — `supabase/migrations/020_fuzzy_search.sql`**
+- `public.fuzzy_sim(a, b)` — trigram Dice similarity in plain SQL (no extension: pg_trgm is not needed
+  and not available in the local test Postgres). `fuzzy_sim('devloper','Developer') = 0.71`.
+- `public.fuzzy_score(q, s)` — the whole-string similarity **or** the best single word
+  ("asaha" → "Asha Rao" = 0.44). Used for every text field.
+- `directory_search(q, college, lim, off)` — same signature; adds `fuzzy_score >= 0.4` and ranks
+  exact prefix → substring → fuzzy → name. A **first-letter prefilter** keeps `fuzzy_score` off most rows
+  (2,000 users: 1.2 s → 8 ms; the similarity term was removed from the ORDER BY for the same reason).
+- `search_jobs(q, lim, off)` / `search_events(q, lim, off)` — ranked, paginated, with `total`
+  (`count(*) over ()`); `search_events` repeats the `events_select` visibility rule
+  (`visibility = 'PUBLIC' or college_id = any(my_college_ids())`).
+- `search_suggest(q, lim)` — up to 8 rows `(kind, value, extra)` from approved job titles / companies /
+  locations, upcoming events, and people **only for a verified member** (`is_verified()`), name + headline
+  only. Grants: anon + authenticated.
+- Test `supabase/tests/020_fuzzy_search.sql` (11 assertions) — PASS on the local Postgres;
+  rollback `supabase/rollbacks/020_fuzzy_search_rollback.sql`.
+- Measured on the seeded DB (2,000 users / 20,000 posts): directory search 8 ms, jobs 2 ms,
+  suggestions 8 ms; a typo query on the directory ~680 ms only when thousands of names share the first
+  letter (the seed data is all "Seed User N").
+
+**App**
+- `src/components/search/SearchBox.tsx` — combobox: 200 ms debounce, `search_suggest` RPC, ↑ ↓ Enter Esc,
+  `role="combobox"/"listbox"`, `aria-activedescendant`; picking fills `q` and navigates.
+- `/jobs` and `/events` call `search_jobs` / `search_events`; `/directory` uses `SearchBox` inside
+  `DirectorySearch` (live, 300 ms) with the college select kept.
+- No new dependency.
