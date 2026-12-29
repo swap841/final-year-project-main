@@ -95,7 +95,6 @@ against it). A `NEXT_PUBLIC_*` change needs a redeploy to take effect.
   elsewhere.
 - Health check path: `/api/health` (checks the database too).
 - Render also works (Node 22 web service, build `npm ci && npm run build`, start `npm start`).
-- Docker: `Dockerfile` + `output: 'standalone'` (optional, not needed for Vercel).
 
 ## 11. Optional settings
 - **Landing testimonial** —

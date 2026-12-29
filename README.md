@@ -69,4 +69,4 @@ The SQL/RLS tests (`alumnlink/supabase/tests/*.sql`) run on a plain Postgres wit
 ## Deploy
 
 Vercel — Root Directory `alumnlink`, build `npm run build`, start `npm start`, health check
-`/api/health`. Render and Docker also work (see `alumnlink/README.md`).
+`/api/health`. Render also works (see `alumnlink/README.md`).
