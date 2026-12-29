@@ -55,7 +55,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
       ) : (
       <>
       <DirectorySearch q={q ?? ''} college={college} colleges={colleges ?? []} />
-      {rows.length === 0 ? <EmptyState icon="groups" title={q ? `No members match “${q}”` : 'No members found'} description={q ? 'Try another word.' : undefined} /> : (
+      {rows.length === 0 ? <EmptyState icon="groups" title={q ? `No person found for “${q}”` : 'No members found'} description={q ? 'Check the spelling, or try a shorter word.' : undefined} action={q ? <Link href="/directory" className="text-secondary underline" data-testid="directory-clear-search">Clear search</Link> : undefined} /> : (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="directory-list">
           {rows.map((m) => {
             const body = (

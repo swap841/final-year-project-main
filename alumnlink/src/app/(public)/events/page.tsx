@@ -36,7 +36,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
       <PageHeader title="Upcoming events" />
       <div className="mb-6"><SearchBox basePath="/events" defaultValue={sp.q ?? ''} placeholder="Search title or location" ariaLabel="Search events" testId="events-search-input" buttonTestId="events-search-btn" /></div>
       {rows.length === 0 ? (term
-        ? <EmptyState icon="search_off" title={`No events match “${term}”`} description="Try another word, or clear the search." action={<Link href="/events" className="text-secondary underline" data-testid="events-clear-search">Clear search</Link>} />
+        ? <EmptyState icon="search_off" title={`No event found for “${term}”`} description="Check the spelling, or try a shorter word." action={<Link href="/events" className="text-secondary underline" data-testid="events-clear-search">Clear search</Link>} />
         : <EmptyState icon="event" title="No upcoming events" />) : (
         <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-3" data-testid="events-list">
           {rows.map((e) => {

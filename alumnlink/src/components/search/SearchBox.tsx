@@ -8,7 +8,7 @@
  * CALLED BY: app/(public)/jobs/page.tsx, app/(public)/events/page.tsx, components/directory/DirectorySearch.tsx
  * CALLS: lib/supabase/client → rpc('search_suggest'), next/navigation → useRouter
  * EXPORTS: SearchBox
- * CONTROL FLOW: type → 200 ms debounce → search_suggest(q, 8) → listbox → pick → navigate to ?q=
+ * CONTROL FLOW: type → 200 ms debounce → search_suggest(q, 3) → listbox → pick → navigate to ?q=
  * SIZE: medium
  */
 import { useEffect, useId, useRef, useState } from 'react';
@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button';
 
 type Suggestion = { kind: string; value: string; extra: string | null };
 
+const SUGGEST_LIMIT = 3;
 const KIND_LABEL: Record<string, string> = { job: 'Job', company: 'Company', location: 'Location', event: 'Event', person: 'Person' };
 
 type Props = {
@@ -62,7 +63,7 @@ export function SearchBox({ basePath, defaultValue = '', placeholder, ariaLabel,
     }
     const mine = ++seq.current;
     const t = setTimeout(async () => {
-      const { data } = await createClient().rpc('search_suggest', { p_q: q, p_limit: 8 });
+      const { data } = await createClient().rpc('search_suggest', { p_q: q, p_limit: SUGGEST_LIMIT });
       if (mine === seq.current) {
         setItems((data ?? []) as Suggestion[]);
         setOpen(true);
