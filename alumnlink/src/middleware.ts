@@ -17,6 +17,7 @@ import { updateSession } from '@/lib/supabase/middleware';
 import { LIMITS, rateLimit, tooManyRequests } from '@/lib/rate-limit';
 import { ROLE_GATES, STAFF_ROLES, homeForRoles } from '@/lib/constants';
 import { buildCsp } from '@/lib/csp';
+import { ADMIN_ROLES, hasAdminMfa } from '@/lib/mfa';
 import type { UserRole } from '@/types/database';
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
@@ -83,6 +84,13 @@ export async function middleware(req: NextRequest) {
   const { data } = await supabase.from('user_roles').select('role').eq('user_id', user.id).eq('is_active', true);
   const roles = Array.from(new Set((data ?? []).map((r: { role: UserRole }) => r.role)));
   const isSuper = roles.includes('SUPER_ADMIN');
+
+  // Phase 2 (AUD-03): when platform_settings.mfa_enforcement is true, an admin session must be aal2.
+  // /mfa is the only page such a session may open (the server gate in requireRole and the RLS helpers
+  // in migration 017 enforce the same rule).
+  if (roles.some((r) => ADMIN_ROLES.includes(r)) && path !== '/mfa' && !(await hasAdminMfa(roles, supabase))) {
+    return redirect('/mfa');
+  }
 
   const gate = ROLE_GATES.find((g) => path === g.prefix || path.startsWith(`${g.prefix}/`));
   if (gate && !isSuper && !gate.roles.some((r) => roles.includes(r))) return redirect(roles.length ? homeForRoles(roles) : '/onboarding/role-select');

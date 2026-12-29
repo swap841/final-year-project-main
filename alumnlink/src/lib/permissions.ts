@@ -13,6 +13,7 @@ import 'server-only';
 import { cache } from 'react';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { ADMIN_ROLES, hasAdminMfa } from '@/lib/mfa';
 import type { UserRole, UserRoleRow } from '@/types/database';
 
 export class PermissionError extends Error {
@@ -55,12 +56,25 @@ async function univOf(collegeId: string): Promise<string | null> {
 const COLLEGE_STAFF: UserRole[] = ['COLLEGE_ADMIN', 'FACULTY', 'TPO'];
 
 // Super Admin passes everything; a University Admin also passes college-staff checks for colleges of its university.
+// Phase 2 (AUD-03): an admin role needs a second-factor session (aal2) when platform_settings.mfa_enforcement is
+// true. This is the server-side gate — middleware also redirects to /mfa, and the RLS helpers (migration 017)
+// refuse the admin policies for an aal1 session.
+async function assertAdminMfa(roles: UserRole[]): Promise<void> {
+  if (!roles.some((r) => ADMIN_ROLES.includes(r))) return;
+  if (await hasAdminMfa(roles, await createClient())) return;
+  throw new PermissionError('Two-factor authentication is required for admin actions. Open /mfa to set it up.');
+}
+
 export async function requireRole(allowed: UserRole[], opts: { collegeId?: string | null } = {}): Promise<Session> {
   const s = await requireUser();
-  if (s.roleNames.includes('SUPER_ADMIN')) return s;
+  if (s.roleNames.includes('SUPER_ADMIN')) {
+    await assertAdminMfa(['SUPER_ADMIN']);
+    return s;
+  }
   const roles: UserRole[] = allowed.some((r) => COLLEGE_STAFF.includes(r)) && !allowed.includes('UNIV_ADMIN') ? [...allowed, 'UNIV_ADMIN'] : allowed;
   const matching = s.roles.filter((r) => roles.includes(r.role));
   if (matching.length === 0) throw new PermissionError('You do not have access to this action.');
+  await assertAdminMfa(matching.map((r) => r.role));
   if (opts.collegeId) {
     const direct = matching.some((r) => r.college_id === opts.collegeId);
     if (direct) return s;
