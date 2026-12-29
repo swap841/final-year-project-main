@@ -73,6 +73,7 @@ export const ROLE_NAV: Record<UserRole, NavItem[]> = {
     { href: '/super-admin/users', label: 'All users', icon: 'people' },
     ...ADMIN_TOOLS,
     { href: '/super-admin/gateways', label: 'Payment gateways', icon: 'payments' },
+    { href: '/super-admin/content', label: 'Site content', icon: 'article' },
     ...COMMON,
   ],
   UNIV_ADMIN: [

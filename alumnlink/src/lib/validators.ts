@@ -5,13 +5,15 @@
  * CALLED BY: lib/actions/*, app/api/*, components/* forms (zodResolver)
  * CALLS: zod, lib/sanitize, lib/url-safety
  * EXPORTS: uuid, text(), institutionSchema, departmentSchema, inviteCreateSchema, onboardingSchema, verificationSchema,
- *          reviewSchema, profileSchema, privacySchema, messageSchema, jobSchema, eventSchema, createOrderSchema, manualConfirmSchema, fcmRegisterSchema, utrSchema
+ *          reviewSchema, profileSchema, privacySchema, messageSchema, jobSchema, eventSchema, createOrderSchema, manualConfirmSchema, fcmRegisterSchema, utrSchema,
+ *          legalPageSchema
  * CONTROL FLOW: schema.parse(input) → transforms sanitise text → throws ZodError on invalid
  * SIZE: medium
  */
 import { z } from 'zod';
 import { sanitizeText } from '@/lib/sanitize';
 import { safeUrl } from '@/lib/url-safety';
+import { LEGAL_PAGES } from '@/lib/legal';
 
 export const uuid = z.string().uuid();
 
@@ -143,6 +145,9 @@ export const manualConfirmSchema = z.object({ donationId: uuid, decision: z.enum
 export const gatewayConfigSchema = z
   .object({ collegeId: uuid.optional(), provider: z.enum(['RAZORPAY', 'MANUAL_UPI']), isEnabled: z.boolean(), displayName: optionalText(80), vpa: z.string().trim().regex(/^([\w.-]{2,256}@[a-zA-Z]{2,64})?$/).optional(), payeeName: optionalText(80) })
   .strict();
+
+// SUPER_ADMIN — the public legal pages (About us / Terms / Privacy policy), saved in platform_settings.
+export const legalPageSchema = z.object({ key: z.enum(LEGAL_PAGES), title: text(2, 120), body: text(0, 20000) }).strict();
 
 export const fcmRegisterSchema = z.object({ token: z.string().min(20).max(4096), deviceInfo: z.string().max(300).optional() }).strict();
 export const notificationReadSchema = z.object({ ids: z.array(uuid).max(100).optional() }).strict();

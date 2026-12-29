@@ -426,3 +426,32 @@ npm run lint        # PASS
 npm run test:unit   # 32 pass, 0 fail
 # SQL suite on local Postgres 15 (stub + 001…018 + seed + tests/*.sql) → 012, 013, 014, 016, 017, 018 PASS
 ```
+
+---
+
+## Legal pages + cookie notice (2026-12-29)
+
+Branch `feat/legal-pages-cookie-consent` (on top of `chore/cleanup-before-deploy`).
+**No migration needed** — the text is stored in the existing `platform_settings` table.
+
+### About us / Terms and conditions / Privacy policy — editable by the super admin
+- **Storage:** `platform_settings` key `page_about` / `page_terms` / `page_privacy`, value `{ title, body }`.
+- **Admin page:** `/super-admin/content` ("Site content" in the SUPER_ADMIN sidebar) — three cards, each a
+  title + body textarea + Save. `src/app/(app)/super-admin/content/page.tsx`, `src/components/admin/LegalPageForm.tsx`.
+- **Action:** `src/lib/actions/site-content.ts#saveLegalPage` — `legalPageSchema` (zod, strict) →
+  `requireRole(['SUPER_ADMIN'])` → upsert `platform_settings` (service role) → `audit('settings.legal_page')`
+  → `revalidatePath` for the public page. `src/lib/legal.ts` holds the three keys and titles.
+- **Public pages:** `/about`, `/terms`, `/privacy` — `src/app/(public)/…/page.tsx` +
+  `src/components/legal/LegalPageView.tsx`. Read through `src/lib/supabase/queries/legal.ts`
+  (service role + `unstable_cache` 60 s, because `platform_settings` is super-admin only under RLS).
+  An empty page shows "Not published yet". Blank lines in the body start a new paragraph.
+- **Wiring:** `/about` `/terms` `/privacy` added to the middleware PUBLIC list (no login needed);
+  footer links added; the SUPER_ADMIN nav gets "Site content".
+- **Tests:** a `legalPageSchema` unit test (33 unit tests pass).
+
+### Cookie notice (public pages)
+- `src/components/layout/CookieConsent.tsx`, mounted in `app/(public)/layout.tsx`: a small bottom notice
+  that asks the visitor to allow the sign-in cookie, with a link to /privacy and a "Got it" button
+  (remembered in localStorage, `alumnlink_cookie_consent`).
+- Note: the Supabase session cookie already lasts 400 days (@supabase/ssr default `maxAge`), so
+  "stay logged in next time" works with no code change — the notice only says so.

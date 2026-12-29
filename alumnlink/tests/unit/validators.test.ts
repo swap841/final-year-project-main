@@ -8,7 +8,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { inviteCreateSchema, jobSchema, messageSchema, postSchema, verificationSchema } from '@/lib/validators';
+import { inviteCreateSchema, jobSchema, legalPageSchema, messageSchema, postSchema, verificationSchema } from '@/lib/validators';
 
 const COLLEGE = '11111111-1111-4111-8111-111111111111';
 const ID_CARD = '11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222.jpg';
@@ -57,4 +57,11 @@ test('messageSchema trims the body', () => {
 test('inviteCreateSchema lower-cases the email and rejects a bad role', () => {
   assert.equal(inviteCreateSchema.parse({ email: 'A@Example.com', role: 'TPO', collegeId: COLLEGE }).email, 'a@example.com');
   assert.throws(() => inviteCreateSchema.parse({ email: 'a@example.com', role: 'ROOT' }));
+});
+
+test('legalPageSchema accepts the three page keys and rejects anything else', () => {
+  assert.equal(legalPageSchema.parse({ key: 'about', title: 'About us', body: 'Hello' }).key, 'about');
+  assert.equal(legalPageSchema.parse({ key: 'privacy', title: 'Privacy policy', body: '' }).body, '');
+  assert.throws(() => legalPageSchema.parse({ key: 'home', title: 'Home', body: 'x' }));
+  assert.throws(() => legalPageSchema.parse({ key: 'terms', title: 'Terms', body: 'x', extra: 1 }));
 });

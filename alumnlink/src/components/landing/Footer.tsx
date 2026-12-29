@@ -20,7 +20,8 @@ export function Footer() {
           <p className="mt-2 max-w-sm text-body-sm text-on-surface-variant">Verified alumni and student networking for Indian universities and colleges.</p>
         </div>
         <nav className="flex flex-wrap gap-5 text-label-md text-on-surface-variant" aria-label="Footer">
-          <Link href="/directory">Directory</Link><Link href="/jobs">Jobs</Link><Link href="/events">Events</Link><Link href="/login">Sign in</Link>
+          <Link href="/directory">Directory</Link><Link href="/jobs">Jobs</Link><Link href="/events">Events</Link>
+          <Link href="/about">About us</Link><Link href="/terms">Terms</Link><Link href="/privacy">Privacy</Link><Link href="/login">Sign in</Link>
         </nav>
         <p className="text-body-sm text-outline">© {new Date().getFullYear()} AlumnLink · Made by project group 3</p>
       </div>
