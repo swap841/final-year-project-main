@@ -5,7 +5,7 @@
  * CALLED BY: sidebar nav (Feed), notification urls /feed#post-<id>
  * CALLS: lib/permissions → requireUser, lib/supabase/server (rpc my_college_ids / my_network_college_ids, institutions, users, posts + counts, post_likes), feed components
  * EXPORTS: default FeedPage
- * CONTROL FLOW: postable colleges + university network → pick ?college (id | all) → load posts (limit, +1 for "more") → my likes → Composer + FeedList (realtime)
+ * CONTROL FLOW: postable colleges + university network → pick ?college (id | all) → load posts (limit, +1 for "more") → my likes → Composer + FeedList (polls every 20 s, no Realtime)
  * SIZE: medium
  */
 import Link from 'next/link';
@@ -57,7 +57,6 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
   const staffOf = new Set(s.roles.filter((r) => ['COLLEGE_ADMIN', 'FACULTY', 'TPO'].includes(r.role) && r.college_id).map((r) => r.college_id as string));
   const staff = isSuper || s.roleNames.includes('UNIV_ADMIN') || (college !== 'all' && staffOf.has(college));
   const composerCollege = college === 'all' ? postIds[0] : postIds.includes(college) ? college : undefined;
-  const filter = college === 'all' ? `college_id=in.(${scopeIds.join(',')})` : `college_id=eq.${college}`;
   const tab = (id: string, label: string) => (
     <Link key={id} href={`/feed?college=${id}`} className={cn('rounded-full border px-3 py-1 text-label-md', id === college ? 'border-primary bg-primary text-on-primary' : 'border-outline-variant')} data-testid={`feed-scope-${id}`}>{label}</Link>
   );
@@ -68,7 +67,7 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
       {cols.length > 1 && <div className="flex flex-wrap gap-2" data-testid="feed-college-switcher">{tab('all', isSuper ? 'All colleges' : 'Whole university')}{cols.slice(0, 30).map((c) => tab(c.id, c.name))}</div>}
       {composerCollege && <Composer collegeId={composerCollege} me={{ id: s.userId, name: me?.name ?? null, photo_url: me?.photo_url ?? null }} />}
       {posts.length === 0 ? <EmptyState icon="dynamic_feed" title="Nothing posted yet" description="Be the first to share something." />
-        : <FeedList key={`${college}:${posts.map((p) => `${p.id}.${p.likes}.${p.comments}`).join(',')}`} initial={posts} meId={s.userId} realtimeFilter={filter} staff={staff} />}
+        : <FeedList initial={posts} meId={s.userId} staff={staff} />}
       {hasMore && <div className="text-center"><Link href={`/feed?college=${college}&limit=${limit + STEP}`} scroll={false} className="text-secondary underline" data-testid="feed-load-more">Load more</Link></div>}
     </div>
   );

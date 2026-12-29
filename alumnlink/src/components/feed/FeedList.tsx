@@ -1,19 +1,17 @@
 'use client';
 /**
  * FILE: src/components/feed/FeedList.tsx
- * PURPOSE: Live feed list — new posts banner, live like/comment counts, removed posts disappear.
+ * PURPOSE: Feed list — no Realtime channels (Phase 1: the feed used 4 per open tab). Polls the server every 20 s while
+ *          the tab is visible and on tab focus, then syncs the list from the fresh server rows.
  * TYPE: component
  * CALLED BY: app/(app)/feed/page.tsx
- * CALLS: hooks/useRealtime (posts, post_likes, post_comments; RLS limits delivery), components/feed/PostCard
+ * CALLS: next/navigation → router.refresh, components/feed/PostCard
  * EXPORTS: FeedList, FeedPost
- * CONTROL FLOW: server rows → state → realtime events patch counts / bump comment ping / count fresh posts → "Show new posts" → router.refresh
- * SIZE: medium
+ * CONTROL FLOW: server rows → state → 20 s poll → router.refresh() → new `initial` prop → state sync → PostCard ping bumps
+ * SIZE: small
  */
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
-import { useRealtime } from '@/hooks/useRealtime';
-import { Button } from '@/components/ui/button';
-import { Icon } from '@/components/ui/icon';
+import { useEffect, useState } from 'react';
 import { PostCard } from '@/components/feed/PostCard';
 
 export type FeedPost = {
@@ -21,48 +19,41 @@ export type FeedPost = {
   author: { id: string; name: string | null; headline: string | null; photo_url: string | null } | null;
   likes: number; comments: number; liked: boolean;
 };
-type LikeRow = { post_id: string; user_id: string };
 
-export function FeedList({ initial, meId, realtimeFilter, staff }: { initial: FeedPost[]; meId: string; realtimeFilter: string; staff: boolean }) {
+const POLL_MS = 20_000;
+
+export function FeedList({ initial, meId, staff }: { initial: FeedPost[]; meId: string; staff: boolean }) {
   const router = useRouter();
   const [posts, setPosts] = useState(initial);
-  const [fresh, setFresh] = useState(0);
-  const [pings, setPings] = useState<Record<string, number>>({});
-  const patch = (id: string, f: (p: FeedPost) => FeedPost) => setPosts((ps) => ps.map((p) => (p.id === id ? f(p) : p)));
+  const [tick, setTick] = useState(0);
 
-  useRealtime<{ id: string; author_id: string }>({ table: 'posts', filter: realtimeFilter }, (p) => {
-    if (p.author_id !== meId) setFresh((n) => n + 1);
-  });
-  useRealtime<{ id: string }>({ table: 'posts', event: 'DELETE' }, (_n, { old }) => {
-    if (old.id) setPosts((ps) => ps.filter((p) => p.id !== old.id));
-  });
-  useRealtime<LikeRow>({ table: 'post_likes', event: '*' }, (row, { eventType, old }) => {
-    const r = eventType === 'DELETE' ? old : row;
-    if (!r.post_id || r.user_id === meId) return;
-    patch(r.post_id, (p) => ({ ...p, likes: Math.max(0, p.likes + (eventType === 'DELETE' ? -1 : 1)) }));
-  });
-  useRealtime<{ post_id: string; author_id: string }>({ table: 'post_comments' }, (c) => {
-    if (c.author_id === meId) return;
-    patch(c.post_id, (p) => ({ ...p, comments: p.comments + 1 }));
-    setPings((m) => ({ ...m, [c.post_id]: (m[c.post_id] ?? 0) + 1 }));
-  });
+  // router.refresh() re-renders the server page and hands us a fresh `initial`: keep the list in sync.
+  useEffect(() => {
+    setPosts(initial);
+  }, [initial]);
 
-  const showNew = () => {
-    setFresh(0);
-    router.refresh();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  // Phase 1: likes and comments are no longer live. The page refreshes itself instead — every 20 s
+  // while visible, and as soon as the tab comes back. `tick` makes open comment threads reload too.
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      router.refresh();
+      setTick((t) => t + 1);
+    };
+    const timer = setInterval(refresh, POLL_MS);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [router]);
 
   return (
     <div className="space-y-4" data-testid="feed-list">
-      {fresh > 0 && (
-        <div className="sticky top-20 z-20 flex justify-center">
-          <Button size="sm" variant="secondary" onClick={showNew} className="shadow-lg" data-testid="feed-new-posts-btn"><Icon name="arrow_upward" className="text-[18px]" />{fresh} new {fresh === 1 ? 'post' : 'posts'}</Button>
-        </div>
-      )}
       {posts.map((p) => (
-        <PostCard key={p.id} post={p} meId={meId} staff={staff} ping={pings[p.id] ?? 0}
-          onChange={(next) => patch(p.id, () => next)} onRemove={() => setPosts((ps) => ps.filter((x) => x.id !== p.id))} />
+        <PostCard key={p.id} post={p} meId={meId} staff={staff} ping={tick}
+          onChange={(next) => setPosts((ps) => ps.map((x) => (x.id === p.id ? next : x)))}
+          onRemove={() => setPosts((ps) => ps.filter((x) => x.id !== p.id))} />
       ))}
     </div>
   );
