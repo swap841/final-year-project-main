@@ -123,3 +123,108 @@ npm run lint           # PASS (0 warnings)
 npm run build          # NOT verified in this sandbox (1.6 GB RAM — the worker runs out of memory)
 # SQL: local Postgres 15 (pgserver) — .local-stub.sql, 001…015, seed.sql, then supabase/tests/*.sql → all PASS
 ```
+
+---
+
+## Phase 2 — security (2026-12-29)
+
+Branch `fix/phase-2-security` (on top of `fix/phase-1-demo-blockers`), one commit per fix.
+
+### AUD-02 · A COLLEGE_ADMIN could delete a user who also belonged to another college
+- **Original problem:** `deleteUser` decided access with `targetCollegeIds.some(...)` — "shares any college".
+  A user with roles in college A and college B could be deleted by the admin of college A; the delete
+  cascades their `user_roles`, `students` and `alumni` rows out of college B.
+- **Files:** `alumnlink/src/lib/actions/user-management.ts`.
+- **Solution:** every active role of the target must be inside the caller's scope (college ids for a
+  COLLEGE_ADMIN, university ids for a UNIV_ADMIN); a SUPER_ADMIN role is never in scope for a non-super
+  admin. Otherwise: "This user also has a role outside your college or university. Ask a super admin…".
+- **Tests:** typecheck + lint pass. Not unit-tested (no test framework until Phase 5).
+- **Remaining risk:** none known — the last-super-admin and self-delete guards are unchanged.
+
+### AUD-05 · The origin check accepted any host that reached the deployment
+- **Original problem:** `assertSameOrigin` allowed `x-forwarded-host` and the request's own `Host` in
+  addition to APP_URL, so a custom domain pointed at the deployment (or a spoofed header) counted as
+  same-origin.
+- **Files:** `alumnlink/src/lib/http.ts`.
+- **Solution:** compare the Origin host only with APP_URL (NEXT_PUBLIC_APP_URL fallback). With APP_URL
+  unset (local dev) it still falls back to the request host.
+- **Tests:** typecheck + lint. **NOT tested behind the real proxy** — after deploy, check one POST from
+  the production origin (invite create) returns 401/200 as expected, and that `APP_URL` equals the
+  production origin exactly (no trailing path).
+- **Remaining risk:** if APP_URL is wrong or missing on Vercel every mutation API call returns 403.
+  Check APP_URL in Vercel env before merging.
+
+### AUD-01 + AUD-06 · Rate limiter: one interface, in-memory + Upstash Redis
+- **Original problem:** the limiter was a module-level Map — per instance, so on serverless the
+  sensitive caps (invites, payments, messages, fcm, auth callback) were advisory. At 50k keys the map was
+  cleared wholesale, resetting every limit at once.
+- **Files:** `alumnlink/src/lib/rate-limit.ts`, all 9 call sites (`middleware.ts`, `api/fcm/register`,
+  `api/invites/create`, `api/payments/create-order`, `api/payments/verify`, `lib/actions/social.ts`,
+  `lib/actions/feed.ts`, `lib/actions/mentorship.ts`), `.env.example`.
+- **Solution:** `RateLimitStore` interface with `memoryStore` (always on; evicts the oldest bucket at the
+  cap instead of clearing all) and `redisStore` (Upstash REST, fixed window, `INCR` + `PEXPIRE` in one
+  pipeline, 1.5 s timeout). `rateLimit(key, limit, windowMs, { durable: true })` → Redis when configured,
+  else memory; any Redis error logs `rate_limit.redis_fallback` and the memory store answers.
+  `durable` is set on the sensitive buckets only — the high-volume per-user/per-IP API caps stay in
+  memory so the free quota is not spent on them.
+- **Quota (checked 2026-12-29):** Upstash free = 500K commands/month, 250 MB, 10 GB bandwidth; over
+  quota commands return an exception (handled by the fallback). Each durable check = 2 commands →
+  ~250K sensitive actions/month.
+- **Tests:** typecheck + lint. Not run: a real Redis round trip (no Upstash account here).
+- **Owner:** create an Upstash Redis database and set `UPSTASH_REDIS_REST_URL` +
+  `UPSTASH_REDIS_REST_TOKEN` in Vercel. Without them nothing changes (memory limiter).
+
+### AUD-21 + AUD-22 · RLS: likes/comments scoped to the post's college; platform_settings super-admin only
+- **Files:** `supabase/migrations/016_rls_tightening.sql`,
+  `supabase/rollbacks/016_rls_tightening_rollback.sql`, `supabase/tests/016_rls_tightening.sql`.
+- **Solution:** `post_likes` and `post_comments` select+insert now require the post's college to be in
+  `my_college_ids()` (or super admin) — the same rule as `posts_select`. `platform_settings` select is
+  super admin only (the landing page reads its testimonial through the service role, unaffected).
+- **Tests:** local Postgres 15 — 016 test PASSES after the migration and FAILS before it (student A
+  sees 2 likes before, 1 after; a like/comment on another college's post is refused; platform_settings
+  hidden from a student, visible to the super admin). 012/013/014/017 still pass.
+
+### AUD-32 · A retried payment webhook was skipped even when it had never been processed
+- **Files:** `alumnlink/src/app/api/payments/webhook/[provider]/route.ts`.
+- **Solution:** on a duplicate `payment_events.event_id` the row is read back — `processed_at` set → 200
+  duplicate; `processed_at` null → settlement runs now. A settlement error returns 500 so the gateway
+  retries; the row stays unprocessed for the retry. Settlement is idempotent (`settleDonation` only moves
+  CREATED/PENDING rows).
+- **Tests:** typecheck + lint. Not run: a live Razorpay retry.
+
+### AUD-03 · TOTP MFA for the admin roles (behind a flag)
+- **Files:** `supabase/migrations/017_mfa_enforcement.sql`, `supabase/rollbacks/017_…_rollback.sql`,
+  `supabase/tests/017_mfa_enforcement.sql`, `src/lib/mfa.ts`, `src/lib/permissions.ts`,
+  `src/middleware.ts`, `src/app/(app)/mfa/page.tsx`, `src/components/auth/MfaForm.tsx`,
+  `src/app/(app)/settings/account/page.tsx`, `docs/MFA.md`.
+- **Solution:** flag `platform_settings.mfa_enforcement = true` (default off). When on, an admin session
+  must be aal2: middleware redirects to `/mfa`; `requireRole` throws; and the RLS admin helpers
+  (`is_super_admin`, `has_role_in_college` for admin roles, `is_univ_admin_of`, `is_univ_admin_of_college`)
+  return false for an aal1 session. Faculty/TPO/students are never gated. `/mfa` enrols (QR + secret)
+  and verifies a TOTP code; settings/account links to it. Recovery + kill switch in `docs/MFA.md`.
+- **Tests:** local Postgres 15 — 017 test PASSES (flag off → unchanged; flag on → aal1 admin helpers false,
+  aal2 pass; faculty not gated; flag off → restored). typecheck + lint pass.
+- **Not verified:** the live Supabase TOTP enrol/verify round trip (needs the live project with TOTP
+  enabled in Supabase Auth).
+- **Owner:** enable TOTP in Supabase Auth → Authentication → Multi-Factor Authentication first.
+
+### AUD-04 · Dependency upgrade: zod 3.25.76 → 4.6.7
+- **Files:** `alumnlink/package.json`, `alumnlink/src/components/onboarding/VerifyForm.tsx`.
+- **Solution:** zod 4.6.7 (GHSA-mrhx-c7xc-m3w5 has no fix on 3.x; 4.6.6 is the first patched release).
+  `z.coerce.number()` has an `unknown` input type in zod 4 → the verify form is typed with
+  `z.input<typeof schema>`. `z.string().uuid()` is RFC-4122 strict now; every id comes from
+  `gen_random_uuid()` (v4), so real data is fine.
+- **Tests:** typecheck + lint pass; a runtime smoke test of the validators under zod 4 passes
+  (verification, invite, job, post, message schemas, strict-mode and URL checks).
+- **Still open:** postcss <=8.5.22 via `next 15` (build-time; the fix is a next 16 major) — not upgraded.
+- **Note:** the repo has no lockfile committed (no yarn.lock, no package-lock.json). Worth adding one.
+
+### Verification summary (Phase 2)
+
+```bash
+cd alumnlink
+npm run typecheck   # PASS
+npm run lint        # PASS (0 warnings)
+npm run build       # NOT verified here (1.6 GB sandbox RAM — build worker OOM, same before the changes)
+# SQL: local Postgres 15 — stub + 001…017 + seed + tests 012, 013, 014, 016, 017 → all PASS
+```
