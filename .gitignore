@@ -6,13 +6,16 @@ node_modules/
 out/
 build/
 dist/
+coverage/
 *.tsbuildinfo
 next-env.d.ts
+.test-build/
 
 # Env files — never commit a secret
 .env
 .env.*
 !.env.example
+firebase-service-account.json
 
 # Logs
 npm-debug.log*

@@ -5,7 +5,7 @@ Verified alumni and student network for Indian universities and colleges.
 Next.js 15 (App Router) · Supabase (Postgres, Google login, RLS, Realtime, Storage) ·
 Firebase Cloud Messaging (push only) · Razorpay or manual UPI donations · SMTP email.
 
-Live: <https://alumnlink.vercel.app> · the application code is in [`alumnlink/`](alumnlink/README.md).
+Live: <https://alumnlink.vercel.app> · the application code is in [`alumnlink/`](alumnlink/).
 
 ## Run on your PC
 
@@ -43,6 +43,19 @@ A missing optional key only hides that feature — the app still builds and runs
 A `NEXT_PUBLIC_*` value is baked in at build time — redeploy after changing one.
 Never commit a key: `.env*` is git-ignored, only `.env.example` is tracked.
 
+## Scripts (inside `alumnlink/`)
+
+| Script | What it does |
+|---|---|
+| `npm run dev` | dev server — http://localhost:3000 |
+| `npm run build` / `npm start` | production build / start (respects `$PORT`) |
+| `npm run lint` | ESLint (next/core-web-vitals + TypeScript, no `any`, no `dangerouslySetInnerHTML`) |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm run test:unit` | the 33 unit tests (node:test) |
+| `node scripts/gen-file-map.mjs` | regenerate `docs/FILE_MAP.md` from the file headers |
+
+The app builds with an empty `.env.local`; a missing optional key only hides that feature.
+
 ## Docs
 
 | File | What is in it |
@@ -68,5 +81,6 @@ The SQL/RLS tests (`alumnlink/supabase/tests/*.sql`) run on a plain Postgres wit
 
 ## Deploy
 
-Vercel — Root Directory `alumnlink`, build `npm run build`, start `npm start`, health check
-`/api/health`. Render also works (see `alumnlink/README.md`).
+Vercel — Root Directory `alumnlink`, Framework Next.js, build `npm run build`, start `npm start`,
+health check `/api/health`. `vercel.json` pins the function region to `bom1` (Mumbai).
+Render also works (Node 22 web service, build `npm install && npm run build`, start `npm start`).
