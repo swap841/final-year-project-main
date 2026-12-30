@@ -21,7 +21,13 @@ import type { DirectoryEntry } from '@/types/database';
 
 export const dynamic = 'force-dynamic';
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: 'Alumni directory', description: 'Find verified students and alumni from Indian colleges.' };
+  // The directory content is member-only (anonymous visitors only see a sign-in prompt) — keep it out of search.
+  return {
+    title: 'Alumni directory',
+    description: 'Find verified students and alumni from Indian colleges.',
+    alternates: { canonical: '/directory' },
+    robots: { index: false, follow: true },
+  };
 }
 
 export default async function DirectoryPage({ searchParams }: { searchParams: Promise<{ q?: string; college?: string; page?: string }> }) {

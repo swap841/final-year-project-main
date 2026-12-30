@@ -13,7 +13,11 @@ import { getLegalPage } from '@/lib/supabase/queries/legal';
 import { LegalPageView } from '@/components/legal/LegalPageView';
 import { LEGAL_TITLES } from '@/lib/legal';
 
-export const metadata: Metadata = { title: 'Privacy policy', description: 'What data AlumnLink stores and why.' };
+export const metadata: Metadata = {
+  title: 'Privacy policy',
+  description: 'What data AlumnLink stores and why.',
+  alternates: { canonical: '/privacy' },
+};
 
 export default async function PrivacyPage() {
   const page = await getLegalPage('privacy');

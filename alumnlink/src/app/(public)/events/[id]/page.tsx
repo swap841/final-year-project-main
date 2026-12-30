@@ -19,6 +19,8 @@ import { StatusBadge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { RegisterButton } from '@/components/jobs/ContentForms';
+import { JsonLd } from '@/components/seo/JsonLd';
+import { OG_IMAGE, metaDescription, siteUrl } from '@/lib/seo';
 import { formatDateTime } from '@/lib/utils';
 import type { EventRow } from '@/types/database';
 
@@ -29,14 +31,48 @@ const load = cache(async (id: string) => {
   return data as (EventRow & { college: { name: string } | null }) | null;
 });
 
+function isPublicEvent(ev: EventRow): boolean {
+  return (ev.status === 'APPROVED' || ev.status === 'COMPLETED') && ev.visibility === 'PUBLIC';
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const ev = await load((await params).id);
-  return ev ? { title: ev.title, description: ev.description.slice(0, 150) } : { title: 'Event not found' };
+  if (!ev) return { title: 'Event not found', robots: { index: false, follow: false } };
+  const description = metaDescription(ev.description);
+  return {
+    title: ev.title,
+    description,
+    alternates: { canonical: `/events/${ev.id}` },
+    openGraph: { title: ev.title, description, url: `/events/${ev.id}`, type: 'article', images: [OG_IMAGE] },
+    ...(isPublicEvent(ev) ? {} : { robots: { index: false, follow: false } }),
+  };
 }
 
 export default async function EventPage({ params }: { params: Promise<{ id: string }> }) {
   const ev = await load((await params).id);
   if (!ev) notFound();
+  const indexable = isPublicEvent(ev);
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Event',
+    name: ev.title,
+    description: ev.description,
+    startDate: ev.starts_at,
+    ...(ev.ends_at ? { endDate: ev.ends_at } : {}),
+    eventStatus: 'https://schema.org/EventScheduled',
+    eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+    url: `${siteUrl()}/events/${ev.id}`,
+    location: {
+      '@type': 'Place',
+      name: ev.location ?? ev.college?.name ?? 'Campus',
+      address: {
+        '@type': 'PostalAddress',
+        addressLocality: ev.location ?? ev.college?.name ?? 'India',
+        addressCountry: 'IN',
+      },
+    },
+    ...(ev.college?.name ? { organizer: { '@type': 'Organization', name: ev.college.name } } : {}),
+  };
   const session = await getSession();
   const supabase = await createClient();
   const [{ data: mine }, { data: count }] = await Promise.all([
@@ -45,6 +81,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   ]);
   return (
     <div className="px-4 py-10">
+      {indexable && <JsonLd data={jsonLd} />}
       <Card className="mx-auto max-w-3xl" data-testid="event-detail">
         <div className="flex flex-wrap items-start justify-between gap-3"><h1 className="text-headline-lg">{ev.title}</h1><StatusBadge status={ev.status} /></div>
         <div className="mt-3 flex flex-wrap gap-4 text-body-md text-on-surface-variant">

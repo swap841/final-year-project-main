@@ -13,7 +13,11 @@ import { getLegalPage } from '@/lib/supabase/queries/legal';
 import { LegalPageView } from '@/components/legal/LegalPageView';
 import { LEGAL_TITLES } from '@/lib/legal';
 
-export const metadata: Metadata = { title: 'Terms and conditions', description: 'The rules for using AlumnLink.' };
+export const metadata: Metadata = {
+  title: 'Terms and conditions',
+  description: 'The rules for using AlumnLink.',
+  alternates: { canonical: '/terms' },
+};
 
 export default async function TermsPage() {
   const page = await getLegalPage('terms');

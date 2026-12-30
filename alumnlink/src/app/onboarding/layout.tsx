@@ -8,10 +8,13 @@
  * CONTROL FLOW: wrap children
  * SIZE: small
  */
+import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { Logo } from '@/components/layout/Logo';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default function OnboardingLayout({ children }: { children: ReactNode }) {
   return (

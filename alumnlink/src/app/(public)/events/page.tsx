@@ -19,7 +19,11 @@ import { formatDateTime } from '@/lib/utils';
 
 export const dynamic = 'force-dynamic';
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: 'Events', description: 'Alumni meets, webinars and campus events from verified colleges.' };
+  return {
+    title: 'Events',
+    description: 'Alumni meets, webinars and campus events from verified colleges.',
+    alternates: { canonical: '/events' },
+  };
 }
 
 export default async function EventsPage({ searchParams }: { searchParams: Promise<{ page?: string; q?: string }> }) {

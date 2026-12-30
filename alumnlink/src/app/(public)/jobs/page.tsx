@@ -20,7 +20,11 @@ import { timeAgo } from '@/lib/utils';
 
 export const dynamic = 'force-dynamic';
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: 'Jobs from verified alumni', description: 'Openings shared by verified alumni and placement officers.' };
+  return {
+    title: 'Jobs from verified alumni',
+    description: 'Openings shared by verified alumni and placement officers.',
+    alternates: { canonical: '/jobs' },
+  };
 }
 
 export default async function JobsPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string }> }) {

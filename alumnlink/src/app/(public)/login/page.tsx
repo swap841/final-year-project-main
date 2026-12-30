@@ -15,7 +15,11 @@ import { GoogleButton } from '@/components/onboarding/GoogleButton';
 import { Icon } from '@/components/ui/icon';
 import { safeNextPath } from '@/lib/utils';
 
-export const metadata: Metadata = { title: 'Sign in', description: 'Sign in to AlumnLink with Google.' };
+export const metadata: Metadata = {
+  title: 'Sign in',
+  description: 'Sign in to AlumnLink with Google.',
+  robots: { index: false, follow: true },
+};
 
 const ROLES = [
   { as: 'student', label: 'Student', icon: 'school', hint: 'Choose your college after sign-in, then upload your college ID for faculty approval.' },
